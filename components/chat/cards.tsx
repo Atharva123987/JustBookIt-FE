@@ -1,12 +1,11 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import MaskedView from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BookingData, MovieSummary, TheatreLayout } from '@/services/ai-chat';
 
 import { SEAT_OPTIONS } from './constants';
+import { ShowtimesSection } from './showtimes';
 import {
   ChatAttachment,
   MoviePressHandler,
@@ -30,33 +29,9 @@ import {
   type,
 } from './tokens';
 import {
-  flattenShows,
   formatCurrency,
-  getAccentColor,
-  getFormatGradient,
   isBookingConfirmed,
 } from './utils';
-
-function GradientText({
-  text,
-  colors,
-  style,
-}: {
-  text: string;
-  colors: [string, string];
-  style: object;
-}) {
-  return (
-    <MaskedView maskElement={<Text style={style}>{text}</Text>}>
-      <LinearGradient
-        colors={colors}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}>
-        <Text style={[style, styles.gradientTextMask]}>{text}</Text>
-      </LinearGradient>
-    </MaskedView>
-  );
-}
 
 function StripeLogo() {
   return (
@@ -139,85 +114,6 @@ function MovieListCard({
       <View style={styles.movieArrowWrap}>
         <View style={styles.movieArrowButton}>
           <MaterialIcons name="arrow-forward" size={18} color="#4D007A" />
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-const TICKET_NOTCH_RADIUS = 7;
-const TICKET_NOTCH_TOP = 21;
-const TICKET_MAIN_HEIGHT = 38;
-const TICKET_NOTCH_RING = 10;
-
-/** One side notch: a ring in the ticket colour whose hole sits on the chip edge. */
-function TicketNotch({ side }: { side: 'left' | 'right' }) {
-  const outer = TICKET_NOTCH_RADIUS + TICKET_NOTCH_RING;
-  return (
-    <View style={styles.ticketNotch}>
-      <View
-        style={[
-          styles.ticketNotchRing,
-          {
-            width: outer * 2,
-            height: outer * 2,
-            borderRadius: outer,
-            top: -TICKET_NOTCH_RING,
-            left: side === 'left' ? -outer : TICKET_NOTCH_RADIUS - outer,
-          },
-        ]}
-      />
-    </View>
-  );
-}
-
-function TicketCard({
-  show,
-  onPress,
-}: {
-  show: ShowWithFormat;
-  onPress: ShowPressHandler;
-}) {
-  const timeLabel = new Date(show.show_timing).toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-  const accentBorders = {
-    borderLeftColor: getAccentColor(show.format),
-    borderRightColor: getAccentColor(show.format),
-  };
-
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.ticketShell, pressed ? styles.pressed : null]}
-      accessibilityRole="button"
-      accessibilityLabel={`${timeLabel} ${show.format} show`}
-      onPress={() => onPress(show)}>
-      <View style={styles.ticketCardFrame}>
-        {/* The ticket body is painted in pieces so the side notches are real gaps
-            that show whatever background is behind the chip. */}
-        <View style={[styles.ticketMainTop, accentBorders]} />
-        <View style={styles.ticketNotchBand}>
-          <TicketNotch side="left" />
-          <View style={styles.ticketNotchFill} />
-          <TicketNotch side="right" />
-        </View>
-        <View style={[styles.ticketMainBottom, accentBorders]} />
-        <View style={styles.ticketMain} pointerEvents="none">
-          <Text style={styles.ticketTime} numberOfLines={1}>
-            {timeLabel}
-          </Text>
-          <GradientText
-            text={show.format}
-            colors={getFormatGradient(show.format)}
-            style={styles.ticketFormatText}
-          />
-        </View>
-        <View style={[styles.ticketStub, accentBorders]}>
-          <Text style={styles.ticketPrice} numberOfLines={1}>
-            {show.price_label}
-          </Text>
         </View>
       </View>
     </Pressable>
@@ -675,7 +571,6 @@ export function IntentAttachment({
 
   if (attachment.intent === 'movie_show_timetable') {
     const movie = attachment.data.movie_details.data.movie;
-    const venues = flattenShows(attachment.data.show_timings.data);
 
     return (
       <View style={styles.attachmentBlock}>
@@ -700,25 +595,10 @@ export function IntentAttachment({
             ) : null}
           </View>
         </View>
-        <View style={styles.showcaseColumns}>
-          {venues.map((venue) => (
-            <View key={venue.id} style={styles.showcaseColumn}>
-              <View style={styles.locationRow}>
-                <MaterialIcons name="location-on" size={11} color="#FFFFFF" />
-                <Text style={styles.locationText}>{venue.name}</Text>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.ticketRow}
-                keyboardShouldPersistTaps="handled">
-                {venue.normalizedShows.map((show) => (
-                  <TicketCard key={show.id} show={show} onPress={onShowPress} />
-                ))}
-              </ScrollView>
-            </View>
-          ))}
-        </View>
+        <ShowtimesSection
+          venues={attachment.data.show_timings.data}
+          onShowPress={onShowPress}
+        />
       </View>
     );
   }
@@ -908,127 +788,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: '300',
     marginTop: spacing.sm,
-  },
-  showcaseColumns: {
-    gap: 14,
-    marginTop: 14,
-  },
-  showcaseColumn: {
-    width: '100%',
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 10,
-    marginLeft: 2,
-  },
-  locationText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    lineHeight: 13,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  ticketRow: {
-    gap: 12,
-    paddingRight: 14,
-  },
-  ticketShell: {
-    position: 'relative',
-    width: 112,
-    height: 56,
-    justifyContent: 'center',
-  },
-  ticketCardFrame: {
-    flex: 1,
-    flexDirection: 'column',
-    alignItems: 'stretch',
-  },
-  ticketMainTop: {
-    height: TICKET_NOTCH_TOP,
-    backgroundColor: '#FBFBFD',
-    borderTopLeftRadius: radius.sm,
-    borderTopRightRadius: radius.sm,
-    borderLeftWidth: 3,
-    borderRightWidth: 3,
-  },
-  ticketNotchBand: {
-    height: TICKET_NOTCH_RADIUS * 2,
-    flexDirection: 'row',
-  },
-  ticketNotch: {
-    width: TICKET_NOTCH_RADIUS,
-    height: TICKET_NOTCH_RADIUS * 2,
-    overflow: 'hidden',
-  },
-  ticketNotchRing: {
-    position: 'absolute',
-    borderWidth: TICKET_NOTCH_RING,
-    borderColor: '#FBFBFD',
-    backgroundColor: 'transparent',
-  },
-  ticketNotchFill: {
-    flex: 1,
-    backgroundColor: '#FBFBFD',
-  },
-  ticketMainBottom: {
-    height: TICKET_MAIN_HEIGHT - TICKET_NOTCH_TOP - TICKET_NOTCH_RADIUS * 2,
-    backgroundColor: '#FBFBFD',
-    borderLeftWidth: 3,
-    borderRightWidth: 3,
-  },
-  ticketMain: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: TICKET_MAIN_HEIGHT,
-    paddingHorizontal: 8,
-    paddingTop: 6,
-    paddingBottom: 5,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  ticketStub: {
-    height: 18,
-    borderBottomLeftRadius: radius.sm,
-    borderBottomRightRadius: radius.sm,
-    backgroundColor: '#F1F1F6',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(90, 90, 90, 0.3)',
-    borderLeftWidth: 3,
-    borderRightWidth: 3,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ticketTime: {
-    color: '#5A5A5A',
-    fontSize: 13,
-    lineHeight: 15,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  ticketFormatText: {
-    fontSize: 10,
-    lineHeight: 12,
-    fontWeight: '800',
-    letterSpacing: 0.25,
-    textAlign: 'center',
-  },
-  gradientTextMask: {
-    opacity: 0,
-  },
-  ticketPrice: {
-    color: '#2F2F38',
-    fontSize: 11,
-    lineHeight: 13,
-    fontWeight: '800',
-    letterSpacing: 0.15,
-    textAlign: 'center',
   },
   seatAvailabilityCard: {
     ...card,
