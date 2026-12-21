@@ -1,12 +1,11 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import MaskedView from '@react-native-masked-view/masked-view';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BookingData, MovieSummary, TheatreLayout } from '@/services/ai-chat';
 
 import { SEAT_OPTIONS } from './constants';
+import { ShowtimesSection } from './showtimes';
 import {
   ChatAttachment,
   MoviePressHandler,
@@ -18,33 +17,26 @@ import {
   ShowPressHandler,
   ShowWithFormat,
 } from './types';
-import { flattenShows, formatCurrency, getAccentColor, getFormatGradient } from './utils';
-
-function GradientText({
-  text,
+import {
+  bubble,
+  card,
   colors,
-  style,
-}: {
-  text: string;
-  colors: [string, string];
-  style: object;
-}) {
-  return (
-    <MaskedView maskElement={<Text style={style}>{text}</Text>}>
-      <LinearGradient
-        colors={colors}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}>
-        <Text style={[style, styles.gradientTextMask]}>{text}</Text>
-      </LinearGradient>
-    </MaskedView>
-  );
-}
+  disabledLook,
+  panel,
+  pressedFeedback,
+  radius,
+  spacing,
+  type,
+} from './tokens';
+import {
+  formatCurrency,
+  isBookingConfirmed,
+} from './utils';
 
-function StripeLogo({ selected }: { selected: boolean }) {
+function StripeLogo() {
   return (
     <View style={styles.logoWrap}>
-      <Text style={[styles.stripeText, selected ? styles.stripeTextSelected : null]}>stripe</Text>
+      <Text style={styles.stripeText}>stripe</Text>
     </View>
   );
 }
@@ -57,7 +49,11 @@ export function PromptCard({
   onPress: (label: string) => void;
 }) {
   return (
-    <Pressable style={styles.promptCard} onPress={() => onPress(label)}>
+    <Pressable
+      style={({ pressed }) => [styles.promptCard, pressed ? styles.pressed : null]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => onPress(label)}>
       <Text style={styles.promptText}>{label}</Text>
     </Pressable>
   );
@@ -87,10 +83,20 @@ function MovieListCard({
   onPress: MoviePressHandler;
 }) {
   return (
-    <Pressable style={styles.movieCard} onPress={() => onPress(movie)}>
-      <Image source={{ uri: movie.poster_url }} contentFit="cover" style={styles.moviePoster} />
+    <Pressable
+      style={({ pressed }) => [styles.movieCard, pressed ? styles.pressed : null]}
+      accessibilityRole="button"
+      accessibilityLabel={`Show times for ${movie.title}`}
+      onPress={() => onPress(movie)}>
+      <Image
+        source={movie.poster_url ? { uri: movie.poster_url } : null}
+        contentFit="cover"
+        style={[styles.posterBase, styles.moviePoster]}
+      />
       <View style={styles.movieCardContent}>
-        <Text style={styles.movieTitle}>{movie.title}</Text>
+        <Text style={styles.movieTitle} numberOfLines={3}>
+          {movie.title}
+        </Text>
         <Text style={styles.movieReleaseDate}>
           Release date -{' '}
           {new Date(movie.release_date).toLocaleDateString('en-GB', {
@@ -99,61 +105,17 @@ function MovieListCard({
             year: 'numeric',
           })}
         </Text>
-        <Text style={styles.movieDescription}>{movie.description}</Text>
+        {movie.description ? (
+          <Text style={styles.movieDescription} numberOfLines={4}>
+            {movie.description}
+          </Text>
+        ) : null}
       </View>
       <View style={styles.movieArrowWrap}>
         <View style={styles.movieArrowButton}>
           <MaterialIcons name="arrow-forward" size={18} color="#4D007A" />
         </View>
       </View>
-    </Pressable>
-  );
-}
-
-function TicketCard({
-  show,
-  onPress,
-}: {
-  show: ShowWithFormat;
-  onPress: ShowPressHandler;
-}) {
-  return (
-    <Pressable style={styles.ticketShell} onPress={() => onPress(show)}>
-      <View style={styles.ticketCardFrame}>
-        <View
-          style={[
-            styles.ticketMain,
-            {
-              borderLeftColor: getAccentColor(show.format),
-              borderRightColor: getAccentColor(show.format),
-            },
-          ]}>
-          <Text style={styles.ticketTime}>
-            {new Date(show.show_timing).toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-              hour12: true,
-            })}
-          </Text>
-          <GradientText
-            text={show.format}
-            colors={getFormatGradient(show.format)}
-            style={styles.ticketFormatText}
-          />
-        </View>
-        <View
-          style={[
-            styles.ticketStub,
-            {
-              borderLeftColor: getAccentColor(show.format),
-              borderRightColor: getAccentColor(show.format),
-            },
-          ]}>
-          <Text style={styles.ticketPrice}>{show.price_label}</Text>
-        </View>
-      </View>
-      <View style={styles.ticketLeftCutout} />
-      <View style={styles.ticketRightCutout} />
     </Pressable>
   );
 }
@@ -180,7 +142,9 @@ function SeatSelectionCard({
         {SEAT_OPTIONS.map((seatCount) => (
           <Pressable
             key={seatCount}
-            style={styles.seatOption}
+            style={({ pressed }) => [styles.optionButton, styles.seatOption, pressed ? styles.pressed : null]}
+            accessibilityRole="button"
+            accessibilityLabel={`${seatCount} seats`}
             onPress={() => onSeatCountPress(seatCount, show)}>
             <Text style={styles.seatOptionText}>{seatCount}</Text>
           </Pressable>
@@ -215,7 +179,7 @@ function SeatMapCard({
   return (
     <View style={styles.seatMapCard}>
       <View style={styles.seatMapHeader}>
-        <View>
+        <View style={styles.seatMapHeaderInfo}>
           <Text style={styles.summaryTitle}>Choose Your Seats</Text>
           <Text style={styles.seatMapSubtitle}>
             Screen {layout.screen_number} - {layout.show_type}
@@ -251,7 +215,11 @@ function SeatMapCard({
         </View>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.seatMapScrollContent}>
         <View style={styles.seatMapViewport}>
           <View style={styles.seatMapTopRow}>
             <ExitChip visible={exitSet.has('top-left')} side="left" />
@@ -279,12 +247,16 @@ function SeatMapCard({
                             <Pressable
                               onPress={() => onSeatToggle(seat.seat_number)}
                               disabled={isDisabled}
-                              style={[
+                              accessibilityRole="button"
+                              accessibilityLabel={`Seat ${seat.seat_number}`}
+                              accessibilityState={{ disabled: isDisabled, selected: isSelected }}
+                              style={({ pressed }) => [
                                 styles.seatButton,
                                 seat.type === 'VIP' ? styles.vipSeat : styles.regularSeat,
                                 seat.status === 'booked' ? styles.bookedSeat : null,
                                 seat.status === 'reserved' ? styles.reservedSeat : null,
                                 isSelected ? styles.selectedSeat : null,
+                                pressed && !isDisabled ? styles.pressed : null,
                               ]}>
                               <Text
                                 style={[
@@ -311,15 +283,7 @@ function SeatMapCard({
 
           <View style={styles.seatMapBottomRow}>
             <ExitChip visible={exitSet.has('bottom-left')} side="left" />
-            <View style={styles.selectedSeatSummary}>
-              <Text style={styles.selectedSeatSummaryLabel}>Selected</Text>
-              <Text style={styles.selectedSeatSummaryValue}>
-                {selectedSeatNumbers.length > 0 ? selectedSeatNumbers.join(', ') : 'Tap seats or type A1, A2'}
-              </Text>
-              <Text style={styles.selectedSeatSummaryCost}>
-                Total: {formatCurrency(selectedSeatTotal)}
-              </Text>
-            </View>
+            <View style={styles.seatMapTopSpacer} />
             <ExitChip visible={exitSet.has('bottom-right')} side="right" />
           </View>
 
@@ -327,18 +291,31 @@ function SeatMapCard({
             <View style={styles.screenArc} />
             <Text style={styles.screenLabel}>SCREEN THIS WAY</Text>
           </View>
-
-          <Pressable
-            style={[
-              styles.primaryAction,
-              selectedSeatNumbers.length === 0 ? styles.primaryActionDisabled : null,
-            ]}
-            disabled={selectedSeatNumbers.length === 0}
-            onPress={onProceedToBooking}>
-            <Text style={styles.primaryActionText}>Proceed To Booking</Text>
-          </Pressable>
         </View>
       </ScrollView>
+
+      <View style={styles.selectedSeatSummary}>
+        <Text style={styles.selectedSeatSummaryLabel}>Selected</Text>
+        <Text style={styles.selectedSeatSummaryValue}>
+          {selectedSeatNumbers.length > 0 ? selectedSeatNumbers.join(', ') : 'Tap seats or type A1, A2'}
+        </Text>
+        <Text style={styles.selectedSeatSummaryCost}>
+          Total: {formatCurrency(selectedSeatTotal)}
+        </Text>
+      </View>
+
+      <Pressable
+        style={({ pressed }) => [
+          styles.primaryAction,
+          selectedSeatNumbers.length === 0 ? styles.primaryActionDisabled : null,
+          pressed && selectedSeatNumbers.length > 0 ? styles.pressed : null,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: selectedSeatNumbers.length === 0 }}
+        disabled={selectedSeatNumbers.length === 0}
+        onPress={onProceedToBooking}>
+        <Text style={styles.primaryActionText}>Proceed To Booking</Text>
+      </Pressable>
     </View>
   );
 }
@@ -375,10 +352,65 @@ function PaymentOptionButton({
 }) {
   return (
     <Pressable
-      style={[styles.paymentOptionButton, isSelected ? styles.paymentOptionButtonSelected : null]}
+      style={({ pressed }) => [
+        styles.optionButton,
+        styles.paymentOptionButton,
+        isSelected ? styles.optionButtonSelected : null,
+        pressed ? styles.pressed : null,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`Pay using ${method}`}
+      accessibilityState={{ selected: isSelected }}
       onPress={onPress}>
-      <StripeLogo selected={isSelected} />
+      <StripeLogo />
+      {isSelected ? (
+        <MaterialIcons name="check-circle" size={18} color={colors.textPrimary} style={styles.optionCheck} />
+      ) : null}
     </Pressable>
+  );
+}
+
+function StatusBadge({ label, tone }: { label: string; tone: 'pending' | 'success' }) {
+  const color = tone === 'success' ? colors.success : colors.pending;
+  return (
+    <View style={[styles.statusBadge, { borderColor: color }]}>
+      <Text style={[styles.statusBadgeText, { color }]}>{label}</Text>
+    </View>
+  );
+}
+
+function BookingMovieRow({
+  booking,
+  showTimeLabel,
+}: {
+  booking: BookingData;
+  showTimeLabel: string | null;
+}) {
+  return (
+    <View style={styles.confirmedMovieRow}>
+      {booking.movie_poster ? (
+        <Image
+          source={{ uri: booking.movie_poster }}
+          contentFit="cover"
+          style={[styles.posterBase, styles.confirmedMoviePoster]}
+        />
+      ) : null}
+      <View style={styles.confirmedMovieInfo}>
+        {booking.movie_name ? (
+          <Text style={styles.confirmedMovieTitle}>{booking.movie_name}</Text>
+        ) : null}
+        {showTimeLabel ? <Text style={styles.confirmedMovieTime}>{showTimeLabel}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+function TicketMetaRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.summaryRow}>
+      <Text style={styles.ticketMetaLabel}>{label}</Text>
+      <Text style={styles.ticketMetaValue}>{value}</Text>
+    </View>
   );
 }
 
@@ -409,39 +441,17 @@ function BookingSummaryCard({
         <Text style={styles.summaryLabel}>Booking ID</Text>
         <Text style={styles.summaryValue}>{booking.booking_id}</Text>
       </View>
-      {booking.movie_name || booking.movie_poster || showTimeLabel ? (
-        <View style={styles.summaryTicketCard}>
-          <View style={styles.ticketHeaderRow}>
-            <Text style={styles.ticketHeaderTitle}>Movie Ticket</Text>
-            <Text style={styles.ticketHeaderStatusPending}>PENDING</Text>
-          </View>
-          <View style={styles.confirmedMovieRow}>
-            {booking.movie_poster ? (
-              <Image
-                source={{ uri: booking.movie_poster }}
-                contentFit="cover"
-                style={styles.confirmedMoviePoster}
-              />
-            ) : null}
-            <View style={styles.confirmedMovieInfo}>
-              {booking.movie_name ? (
-                <Text style={styles.confirmedMovieTitle}>{booking.movie_name}</Text>
-              ) : null}
-              {showTimeLabel ? (
-                <Text style={styles.confirmedMovieTime}>{showTimeLabel}</Text>
-              ) : null}
-            </View>
-          </View>
+      <View style={styles.ticketCard}>
+        <View style={styles.ticketHeaderRow}>
+          <Text style={styles.ticketHeaderTitle}>Movie Ticket</Text>
+          <StatusBadge label="PENDING" tone="pending" />
         </View>
-      ) : (
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Show ID</Text>
-          <Text style={styles.summaryValue}>{booking.show_id}</Text>
-        </View>
-      )}
-      <View style={styles.summaryRow}>
-        <Text style={styles.summaryLabel}>Seats</Text>
-        <Text style={styles.summaryValue}>{booking.seat_numbers.join(', ')}</Text>
+        {booking.movie_name || booking.movie_poster || showTimeLabel ? (
+          <BookingMovieRow booking={booking} showTimeLabel={showTimeLabel} />
+        ) : (
+          <TicketMetaRow label="Show ID" value={booking.show_id} />
+        )}
+        <TicketMetaRow label="Seats" value={booking.seat_numbers.join(', ')} />
       </View>
       <View style={styles.summaryDivider} />
       <View style={styles.summaryRow}>
@@ -464,7 +474,8 @@ function BookingSummaryCard({
         />
       </View>
       <Pressable
-        style={styles.primaryAction}
+        style={({ pressed }) => [styles.primaryAction, pressed ? styles.pressed : null]}
+        accessibilityRole="button"
         onPress={() => onPayPress(booking, 'stripe')}>
         <Text style={styles.primaryActionText}>Pay with STRIPE</Text>
       </Pressable>
@@ -473,8 +484,7 @@ function BookingSummaryCard({
 }
 
 function BookingConfirmationCard({ booking }: { booking: BookingData }) {
-  const isConfirmed =
-    booking.status === 'confirmed' || booking.payment_info.payment_status === 'success';
+  const isConfirmed = isBookingConfirmed(booking);
   const showTimeLabel =
     typeof booking.show_timing_epoch === 'number'
       ? new Date(booking.show_timing_epoch * 1000).toLocaleTimeString('en-US', {
@@ -488,7 +498,7 @@ function BookingConfirmationCard({ booking }: { booking: BookingData }) {
     <View style={styles.confirmationCard}>
       <View style={styles.confirmationHeader}>
         {
-          booking.payment_info.payment_status === "success" ? (
+          isConfirmed ? (
             <>
             <MaterialIcons name="check-circle" size={26} color="#6DFF99" />
         <Text style={styles.confirmationTitle}>Booking Confirmed</Text>
@@ -507,52 +517,20 @@ function BookingConfirmationCard({ booking }: { booking: BookingData }) {
       <View style={styles.ticketCard}>
         <View style={styles.ticketHeaderRow}>
           <Text style={styles.ticketHeaderTitle}>Movie Ticket</Text>
-          {
-            booking.status === 'pending'?(
-              <>
-            <Text style={styles.ticketHeaderStatusPending}>{booking.status.toUpperCase()}</Text>
-              </>
-            ):
-            <Text style={styles.ticketHeaderStatusSuccess}>{booking.status.toUpperCase()}</Text>
-          }
+          <StatusBadge
+            label={isConfirmed ? 'CONFIRMED' : booking.status.toUpperCase()}
+            tone={isConfirmed ? 'success' : 'pending'}
+          />
         </View>
         {isConfirmed &&
         (booking.movie_name || booking.movie_poster || showTimeLabel) ? (
-          <View style={styles.confirmedMovieRow}>
-            {booking.movie_poster ? (
-              <Image
-                source={{ uri: booking.movie_poster }}
-                contentFit="cover"
-                style={styles.confirmedMoviePoster}
-              />
-            ) : null}
-            <View style={styles.confirmedMovieInfo}>
-              {booking.movie_name ? (
-                <Text style={styles.confirmedMovieTitle}>{booking.movie_name}</Text>
-              ) : null}
-              {showTimeLabel ? (
-                <Text style={styles.confirmedMovieTime}>{showTimeLabel}</Text>
-              ) : null}
-            </View>
-          </View>
+          <BookingMovieRow booking={booking} showTimeLabel={showTimeLabel} />
         ) : (
-          <View style={styles.summaryRow}>
-            <Text style={styles.ticketMetaLabel}>Show</Text>
-            <Text style={styles.ticketMetaValue}>{booking.show_id}</Text>
-          </View>
+          <TicketMetaRow label="Show" value={booking.show_id} />
         )}
-        <View style={styles.summaryRow}>
-          <Text style={styles.ticketMetaLabel}>Seats</Text>
-          <Text style={styles.ticketMetaValue}>{booking.seat_numbers.join(', ')}</Text>
-        </View>
-        <View style={styles.summaryRow}>
-          <Text style={styles.ticketMetaLabel}>Paid</Text>
-          <Text style={styles.ticketMetaValue}>{formatCurrency(booking.payment_info.payment_amount)}</Text>
-        </View>
-        <View style={styles.summaryRow}>
-          <Text style={styles.ticketMetaLabel}>Method</Text>
-          <Text style={styles.ticketMetaValue}>{booking.payment_info.payment_method.toUpperCase()}</Text>
-        </View>
+        <TicketMetaRow label="Seats" value={booking.seat_numbers.join(', ')} />
+        <TicketMetaRow label="Paid" value={formatCurrency(booking.payment_info.payment_amount)} />
+        <TicketMetaRow label="Method" value={booking.payment_info.payment_method.toUpperCase()} />
       </View>
     </View>
   );
@@ -584,11 +562,8 @@ export function IntentAttachment({
   if (attachment.intent === 'search_all_movies') {
     return (
       <View style={styles.attachmentBlock}>
-        {attachment.data.data.movies.map((movie, index) => (
-          <View key={movie.id}>
-            <MovieListCard movie={movie} onPress={onMoviePress} />
-            {index < attachment.data.data.movies.length - 1 ? <View style={styles.contentDivider} /> : null}
-          </View>
+        {attachment.data.data.movies.map((movie) => (
+          <MovieListCard key={movie.id} movie={movie} onPress={onMoviePress} />
         ))}
       </View>
     );
@@ -596,12 +571,15 @@ export function IntentAttachment({
 
   if (attachment.intent === 'movie_show_timetable') {
     const movie = attachment.data.movie_details.data.movie;
-    const venues = flattenShows(attachment.data.show_timings.data);
 
     return (
       <View style={styles.attachmentBlock}>
         <View style={styles.showcaseHeader}>
-          <Image source={{ uri: movie.poster_url }} contentFit="cover" style={styles.showcasePoster} />
+          <Image
+            source={movie.poster_url ? { uri: movie.poster_url } : null}
+            contentFit="cover"
+            style={[styles.posterBase, styles.showcasePoster]}
+          />
           <View style={styles.showcaseInfo}>
             <Text style={styles.showcaseMovieTitle}>{movie.title}</Text>
             <Text style={styles.showcaseMovieDate}>
@@ -612,28 +590,15 @@ export function IntentAttachment({
                 year: 'numeric',
               })}
             </Text>
-            <Text style={styles.showcaseMovieDescription}>{movie.description}</Text>
+            {movie.description ? (
+              <Text style={styles.showcaseMovieDescription}>{movie.description}</Text>
+            ) : null}
           </View>
         </View>
-        <View style={styles.showcaseColumns}>
-          {venues.map((venue) => (
-            <View key={venue.id} style={styles.showcaseColumn}>
-              <View style={styles.locationRow}>
-                <MaterialIcons name="location-on" size={11} color="#FFFFFF" />
-                <Text style={styles.locationText}>{venue.name}</Text>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.ticketRow}
-                keyboardShouldPersistTaps="handled">
-                {venue.normalizedShows.map((show) => (
-                  <TicketCard key={show.id} show={show} onPress={onShowPress} />
-                ))}
-              </ScrollView>
-            </View>
-          ))}
-        </View>
+        <ShowtimesSection
+          venues={attachment.data.show_timings.data}
+          onShowPress={onShowPress}
+        />
       </View>
     );
   }
@@ -704,80 +669,80 @@ export function IntentAttachment({
 
 const styles = StyleSheet.create({
   promptCard: {
+    ...card,
     minHeight: 53,
-    borderRadius: 15,
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
+    backgroundColor: colors.surface,
     justifyContent: 'center',
-    paddingHorizontal: 22,
   },
   promptText: {
-    color: '#FFFFFF',
+    color: colors.textPrimary,
     fontSize: 16,
     lineHeight: 21,
     fontWeight: '400',
   },
   messageBubble: {
+    ...bubble,
     maxWidth: '90%',
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
   },
   userMessageBubble: {
     alignSelf: 'flex-end',
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
+    backgroundColor: colors.surface,
     marginLeft: 28,
   },
   assistantMessageBubble: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(71, 71, 71, 0.36)',
+    backgroundColor: colors.surfaceMuted,
     marginRight: 28,
   },
   messageText: {
-    color: '#FFFFFF',
+    color: colors.textPrimary,
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '400',
   },
   attachmentBlock: {
-    gap: 12,
+    gap: spacing.md,
   },
   movieCard: {
+    ...panel,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: spacing.md,
+    borderRadius: card.borderRadius,
+    backgroundColor: colors.surface,
+  },
+  posterBase: {
+    aspectRatio: 2 / 3,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.panel,
   },
   moviePoster: {
-    width: 134,
-    height: 199,
+    width: 96,
   },
   movieCardContent: {
     flex: 1,
-    paddingTop: 2,
+    minWidth: 0,
   },
   movieTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    lineHeight: 17,
-    fontWeight: '400',
+    ...type.title,
+    color: colors.textPrimary,
   },
   movieReleaseDate: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    lineHeight: 12,
-    fontWeight: '200',
-    marginTop: 6,
-    opacity: 0.9,
+    ...type.caption,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '300',
+    marginTop: spacing.xs,
   },
   movieDescription: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    lineHeight: 17,
+    color: colors.textPrimary,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '300',
-    marginTop: 14,
+    marginTop: spacing.sm,
   },
   movieArrowWrap: {
-    justifyContent: 'center',
-    paddingLeft: 8,
+    alignSelf: 'center',
   },
   movieArrowButton: {
     width: 34,
@@ -792,160 +757,42 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
-  contentDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255, 255, 255, 0.35)',
-    marginVertical: 12,
-  },
   showcaseHeader: {
+    ...panel,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: spacing.md,
+    borderRadius: card.borderRadius,
+    backgroundColor: colors.surface,
   },
   showcasePoster: {
-    width: 131,
-    height: 195,
+    width: 120,
   },
   showcaseInfo: {
     flex: 1,
-    paddingTop: 2,
+    minWidth: 0,
   },
   showcaseMovieTitle: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: '600',
+    ...type.title,
+    color: colors.textPrimary,
   },
   showcaseMovieDate: {
+    ...type.caption,
     color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 10,
-    lineHeight: 12,
-    marginTop: 6,
+    fontWeight: '300',
+    marginTop: spacing.xs,
   },
   showcaseMovieDescription: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 12,
-  },
-  showcaseColumns: {
-    gap: 14,
-    marginTop: 14,
-  },
-  showcaseColumn: {
-    width: '100%',
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 10,
-    marginLeft: 2,
-  },
-  locationText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    lineHeight: 13,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  ticketRow: {
-    gap: 12,
-    paddingRight: 14,
-  },
-  ticketShell: {
-    position: 'relative',
-    width: 112,
-    height: 56,
-    justifyContent: 'center',
-  },
-  ticketCardFrame: {
-    flex: 1,
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    borderRadius: 4,
-    overflow: 'hidden',
-    backgroundColor: '#FBFBFD',
-    shadowColor: '#25053A',
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
-  },
-  ticketMain: {
-    flex: 1,
-    borderLeftWidth: 3,
-    borderRightWidth: 3,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    paddingHorizontal: 8,
-    paddingTop: 8,
-    paddingBottom: 6,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  ticketStub: {
-    height: 18,
-    backgroundColor: '#F1F1F6',
-    borderTopWidth: 0.5,
-    borderTopColor: 'rgba(90, 90, 90, 0.3)',
-    borderLeftWidth: 3,
-    borderRightWidth: 3,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ticketLeftCutout: {
-    position: 'absolute',
-    left: -7,
-    top: 21,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#62009B',
-  },
-  ticketRightCutout: {
-    position: 'absolute',
-    right: -7,
-    top: 21,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#62009B',
-  },
-  ticketTime: {
-    color: '#5A5A5A',
+    color: colors.textPrimary,
     fontSize: 13,
-    lineHeight: 15,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  ticketFormatText: {
-    fontSize: 9,
-    lineHeight: 11,
-    fontWeight: '800',
-    letterSpacing: 0.25,
-    textAlign: 'center',
-  },
-  gradientTextMask: {
-    opacity: 0,
-  },
-  ticketPrice: {
-    color: '#2F2F38',
-    fontSize: 10,
-    lineHeight: 12,
-    fontWeight: '800',
-    letterSpacing: 0.15,
-    textAlign: 'center',
+    lineHeight: 18,
+    fontWeight: '300',
+    marginTop: spacing.sm,
   },
   seatAvailabilityCard: {
+    ...card,
     alignSelf: 'flex-start',
-    borderRadius: 16,
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
-    paddingHorizontal: 22,
-    paddingVertical: 18,
+    backgroundColor: colors.surface,
   },
   seatAvailabilityValue: {
     color: '#FFFFFF',
@@ -960,16 +807,19 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   seatMapCard: {
-    borderRadius: 22,
-    backgroundColor: 'rgba(0, 0, 0, 0.24)',
-    padding: 18,
-    gap: 14,
+    ...card,
+    backgroundColor: colors.surfaceDark,
+    gap: spacing.md,
   },
   seatMapHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: spacing.md,
     alignItems: 'flex-start',
+  },
+  seatMapHeaderInfo: {
+    flex: 1,
+    minWidth: 0,
   },
   seatMapSubtitle: {
     color: 'rgba(255, 255, 255, 0.78)',
@@ -992,9 +842,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   seatPriceLabel: {
+    ...type.caption,
     color: 'rgba(255, 255, 255, 0.66)',
-    fontSize: 10,
-    lineHeight: 12,
   },
   seatPriceValue: {
     color: '#FFFFFF',
@@ -1006,9 +855,10 @@ const styles = StyleSheet.create({
   seatLegendRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    rowGap: spacing.sm,
   },
   legendItem: {
+    width: '50%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1035,9 +885,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 15,
   },
+  seatMapScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   seatMapViewport: {
-    minWidth: 470,
-    gap: 12,
+    flexGrow: 1,
+    gap: spacing.md,
   },
   seatMapTopRow: {
     flexDirection: 'row',
@@ -1162,16 +1016,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   selectedSeatSummary: {
-    flex: 1,
-    borderRadius: 16,
+    ...panel,
     backgroundColor: 'rgba(32, 0, 48, 0.32)',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
   },
   selectedSeatSummaryLabel: {
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: 10,
-    lineHeight: 12,
+    ...type.caption,
+    color: colors.textMuted,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
@@ -1225,8 +1075,8 @@ const styles = StyleSheet.create({
   },
   exitChipText: {
     color: '#ff6600',
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: 11,
+    lineHeight: 13,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
@@ -1239,16 +1089,13 @@ const styles = StyleSheet.create({
     height: 28,
   },
   summaryCard: {
-    borderRadius: 18,
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
-    padding: 18,
-    gap: 12,
+    ...card,
+    backgroundColor: colors.surface,
+    gap: spacing.md,
   },
   summaryTitle: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '600',
+    ...type.heading,
+    color: colors.textPrimary,
   },
   seatSelectionSubtitle: {
     color: 'rgba(255, 255, 255, 0.78)',
@@ -1261,14 +1108,27 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 6,
   },
-  seatOption: {
-    minWidth: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  optionButton: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.optionBorder,
+    backgroundColor: colors.optionSurface,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  optionButtonSelected: {
+    borderWidth: 2,
+    borderColor: colors.textPrimary,
+  },
+  optionCheck: {
+    position: 'absolute',
+    right: spacing.md,
+  },
+  pressed: pressedFeedback,
+  seatOption: {
+    minWidth: 48,
   },
   seatOptionText: {
     color: '#FFFFFF',
@@ -1297,12 +1157,6 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
-  summaryTicketCard: {
-    borderRadius: 16,
-    backgroundColor: 'rgba(32, 0, 48, 0.22)',
-    padding: 14,
-    gap: 10,
-  },
   summaryTotalLabel: {
     color: '#FFFFFF',
     fontSize: 15,
@@ -1322,17 +1176,7 @@ const styles = StyleSheet.create({
   },
   paymentOptionButton: {
     flex: 1,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-  },
-  paymentOptionButtonSelected: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
+    flexDirection: 'row',
   },
   logoWrap: {
     minHeight: 24,
@@ -1340,43 +1184,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   stripeText: {
-    color: '#635BFF',
+    color: colors.textPrimary,
     fontSize: 20,
     lineHeight: 22,
     fontWeight: '900',
     textTransform: 'lowercase',
     letterSpacing: -0.7,
   },
-  stripeTextSelected: {
-    color: '#4E47E5',
-  },
-  paymentOptionText: {
-    color: '#FFFFFF',
-  },
-  paymentOptionTextSelected: {
-    color: '#4D007A',
-  },
   primaryAction: {
-    marginTop: 8,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+    marginTop: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.buttonPrimary,
     alignItems: 'center',
     paddingVertical: 14,
   },
-  primaryActionDisabled: {
-    opacity: 0.55,
-  },
+  primaryActionDisabled: disabledLook,
   primaryActionText: {
-    color: '#4D007A',
+    color: colors.accentText,
     fontSize: 15,
     lineHeight: 18,
     fontWeight: '700',
   },
   confirmationCard: {
-    borderRadius: 18,
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
-    padding: 18,
-    gap: 14,
+    ...card,
+    backgroundColor: colors.surface,
+    gap: spacing.md,
   },
   confirmationHeader: {
     flexDirection: 'row',
@@ -1384,10 +1216,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   confirmationTitle: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '600',
+    ...type.heading,
+    color: colors.textPrimary,
   },
   confirmationBookingId: {
     color: '#FFFFFF',
@@ -1395,9 +1225,8 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   ticketCard: {
-    borderRadius: 16,
-    backgroundColor: 'rgba(71, 71, 71, 0.45)',
-    padding: 16,
+    ...panel,
+    backgroundColor: colors.panel,
     gap: 10,
   },
   ticketHeaderRow: {
@@ -1411,17 +1240,16 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: '600',
   },
-  ticketHeaderStatusSuccess: {
-    color: '#6DFF99',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '700',
+  statusBadge: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
   },
-  ticketHeaderStatusPending: {
-    color: '#f1d900',
-    fontSize: 12,
-    lineHeight: 16,
+  statusBadgeText: {
+    ...type.caption,
     fontWeight: '700',
+    letterSpacing: 0.6,
   },
   ticketMetaLabel: {
     color: 'rgba(255, 255, 255, 0.72)',
@@ -1442,12 +1270,11 @@ const styles = StyleSheet.create({
   },
   confirmedMoviePoster: {
     width: 64,
-    height: 88,
-    borderRadius: 10,
   },
   confirmedMovieInfo: {
     flex: 1,
-    gap: 6,
+    minWidth: 0,
+    gap: spacing.xs,
   },
   confirmedMovieTitle: {
     color: '#FFFFFF',
