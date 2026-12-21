@@ -145,6 +145,32 @@ function MovieListCard({
   );
 }
 
+const TICKET_NOTCH_RADIUS = 7;
+const TICKET_NOTCH_TOP = 21;
+const TICKET_MAIN_HEIGHT = 38;
+const TICKET_NOTCH_RING = 10;
+
+/** One side notch: a ring in the ticket colour whose hole sits on the chip edge. */
+function TicketNotch({ side }: { side: 'left' | 'right' }) {
+  const outer = TICKET_NOTCH_RADIUS + TICKET_NOTCH_RING;
+  return (
+    <View style={styles.ticketNotch}>
+      <View
+        style={[
+          styles.ticketNotchRing,
+          {
+            width: outer * 2,
+            height: outer * 2,
+            borderRadius: outer,
+            top: -TICKET_NOTCH_RING,
+            left: side === 'left' ? -outer : TICKET_NOTCH_RADIUS - outer,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
 function TicketCard({
   show,
   onPress,
@@ -157,6 +183,10 @@ function TicketCard({
     minute: '2-digit',
     hour12: true,
   });
+  const accentBorders = {
+    borderLeftColor: getAccentColor(show.format),
+    borderRightColor: getAccentColor(show.format),
+  };
 
   return (
     <Pressable
@@ -165,14 +195,16 @@ function TicketCard({
       accessibilityLabel={`${timeLabel} ${show.format} show`}
       onPress={() => onPress(show)}>
       <View style={styles.ticketCardFrame}>
-        <View
-          style={[
-            styles.ticketMain,
-            {
-              borderLeftColor: getAccentColor(show.format),
-              borderRightColor: getAccentColor(show.format),
-            },
-          ]}>
+        {/* The ticket body is painted in pieces so the side notches are real gaps
+            that show whatever background is behind the chip. */}
+        <View style={[styles.ticketMainTop, accentBorders]} />
+        <View style={styles.ticketNotchBand}>
+          <TicketNotch side="left" />
+          <View style={styles.ticketNotchFill} />
+          <TicketNotch side="right" />
+        </View>
+        <View style={[styles.ticketMainBottom, accentBorders]} />
+        <View style={styles.ticketMain} pointerEvents="none">
           <Text style={styles.ticketTime} numberOfLines={1}>
             {timeLabel}
           </Text>
@@ -182,14 +214,7 @@ function TicketCard({
             style={styles.ticketFormatText}
           />
         </View>
-        <View
-          style={[
-            styles.ticketStub,
-            {
-              borderLeftColor: getAccentColor(show.format),
-              borderRightColor: getAccentColor(show.format),
-            },
-          ]}>
+        <View style={[styles.ticketStub, accentBorders]}>
           <Text style={styles.ticketPrice} numberOfLines={1}>
             {show.price_label}
           </Text>
@@ -919,29 +944,56 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'column',
     alignItems: 'stretch',
-    borderRadius: radius.sm,
-    overflow: 'hidden',
-    backgroundColor: '#FBFBFD',
-    shadowColor: '#25053A',
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
   },
-  ticketMain: {
-    flex: 1,
+  ticketMainTop: {
+    height: TICKET_NOTCH_TOP,
+    backgroundColor: '#FBFBFD',
+    borderTopLeftRadius: radius.sm,
+    borderTopRightRadius: radius.sm,
     borderLeftWidth: 3,
     borderRightWidth: 3,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
+  },
+  ticketNotchBand: {
+    height: TICKET_NOTCH_RADIUS * 2,
+    flexDirection: 'row',
+  },
+  ticketNotch: {
+    width: TICKET_NOTCH_RADIUS,
+    height: TICKET_NOTCH_RADIUS * 2,
+    overflow: 'hidden',
+  },
+  ticketNotchRing: {
+    position: 'absolute',
+    borderWidth: TICKET_NOTCH_RING,
+    borderColor: '#FBFBFD',
+    backgroundColor: 'transparent',
+  },
+  ticketNotchFill: {
+    flex: 1,
+    backgroundColor: '#FBFBFD',
+  },
+  ticketMainBottom: {
+    height: TICKET_MAIN_HEIGHT - TICKET_NOTCH_TOP - TICKET_NOTCH_RADIUS * 2,
+    backgroundColor: '#FBFBFD',
+    borderLeftWidth: 3,
+    borderRightWidth: 3,
+  },
+  ticketMain: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: TICKET_MAIN_HEIGHT,
     paddingHorizontal: 8,
-    paddingTop: 8,
-    paddingBottom: 6,
+    paddingTop: 6,
+    paddingBottom: 5,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   ticketStub: {
     height: 18,
+    borderBottomLeftRadius: radius.sm,
+    borderBottomRightRadius: radius.sm,
     backgroundColor: '#F1F1F6',
     borderTopWidth: 1,
     borderTopColor: 'rgba(90, 90, 90, 0.3)',
@@ -961,8 +1013,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   ticketFormatText: {
-    fontSize: 11,
-    lineHeight: 13,
+    fontSize: 10,
+    lineHeight: 12,
     fontWeight: '800',
     letterSpacing: 0.25,
     textAlign: 'center',
