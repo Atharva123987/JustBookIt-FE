@@ -18,7 +18,7 @@ import {
   ShowPressHandler,
   ShowWithFormat,
 } from './types';
-import { card, bubble, colors, panel, spacing, type } from './tokens';
+import { bubble, card, colors, panel, radius, spacing, type } from './tokens';
 import { flattenShows, formatCurrency, getAccentColor, getFormatGradient } from './utils';
 
 function GradientText({
@@ -89,9 +89,15 @@ function MovieListCard({
 }) {
   return (
     <Pressable style={styles.movieCard} onPress={() => onPress(movie)}>
-      <Image source={{ uri: movie.poster_url }} contentFit="cover" style={styles.moviePoster} />
+      <Image
+        source={movie.poster_url ? { uri: movie.poster_url } : null}
+        contentFit="cover"
+        style={[styles.posterBase, styles.moviePoster]}
+      />
       <View style={styles.movieCardContent}>
-        <Text style={styles.movieTitle}>{movie.title}</Text>
+        <Text style={styles.movieTitle} numberOfLines={3}>
+          {movie.title}
+        </Text>
         <Text style={styles.movieReleaseDate}>
           Release date -{' '}
           {new Date(movie.release_date).toLocaleDateString('en-GB', {
@@ -100,7 +106,11 @@ function MovieListCard({
             year: 'numeric',
           })}
         </Text>
-        <Text style={styles.movieDescription}>{movie.description}</Text>
+        {movie.description ? (
+          <Text style={styles.movieDescription} numberOfLines={4}>
+            {movie.description}
+          </Text>
+        ) : null}
       </View>
       <View style={styles.movieArrowWrap}>
         <View style={styles.movieArrowButton}>
@@ -591,11 +601,8 @@ export function IntentAttachment({
   if (attachment.intent === 'search_all_movies') {
     return (
       <View style={styles.attachmentBlock}>
-        {attachment.data.data.movies.map((movie, index) => (
-          <View key={movie.id}>
-            <MovieListCard movie={movie} onPress={onMoviePress} />
-            {index < attachment.data.data.movies.length - 1 ? <View style={styles.contentDivider} /> : null}
-          </View>
+        {attachment.data.data.movies.map((movie) => (
+          <MovieListCard key={movie.id} movie={movie} onPress={onMoviePress} />
         ))}
       </View>
     );
@@ -608,7 +615,11 @@ export function IntentAttachment({
     return (
       <View style={styles.attachmentBlock}>
         <View style={styles.showcaseHeader}>
-          <Image source={{ uri: movie.poster_url }} contentFit="cover" style={styles.showcasePoster} />
+          <Image
+            source={movie.poster_url ? { uri: movie.poster_url } : null}
+            contentFit="cover"
+            style={[styles.posterBase, styles.showcasePoster]}
+          />
           <View style={styles.showcaseInfo}>
             <Text style={styles.showcaseMovieTitle}>{movie.title}</Text>
             <Text style={styles.showcaseMovieDate}>
@@ -619,7 +630,9 @@ export function IntentAttachment({
                 year: 'numeric',
               })}
             </Text>
-            <Text style={styles.showcaseMovieDescription}>{movie.description}</Text>
+            {movie.description ? (
+              <Text style={styles.showcaseMovieDescription}>{movie.description}</Text>
+            ) : null}
           </View>
         </View>
         <View style={styles.showcaseColumns}>
@@ -746,41 +759,45 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   movieCard: {
+    ...panel,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: spacing.md,
+    borderRadius: card.borderRadius,
+    backgroundColor: colors.surface,
+  },
+  posterBase: {
+    aspectRatio: 2 / 3,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.panel,
   },
   moviePoster: {
-    width: 134,
-    height: 199,
+    width: 96,
   },
   movieCardContent: {
     flex: 1,
-    paddingTop: 2,
+    minWidth: 0,
   },
   movieTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    lineHeight: 17,
-    fontWeight: '400',
+    ...type.title,
+    color: colors.textPrimary,
   },
   movieReleaseDate: {
     ...type.caption,
-    color: '#FFFFFF',
+    color: 'rgba(255, 255, 255, 0.85)',
     fontWeight: '300',
-    marginTop: 6,
-    opacity: 0.9,
+    marginTop: spacing.xs,
   },
   movieDescription: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    lineHeight: 17,
+    color: colors.textPrimary,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '300',
-    marginTop: 14,
+    marginTop: spacing.sm,
   },
   movieArrowWrap: {
-    justifyContent: 'center',
-    paddingLeft: 8,
+    alignSelf: 'center',
   },
   movieArrowButton: {
     width: 34,
@@ -795,40 +812,37 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
-  contentDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255, 255, 255, 0.35)',
-    marginVertical: 12,
-  },
   showcaseHeader: {
+    ...panel,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: spacing.md,
+    borderRadius: card.borderRadius,
+    backgroundColor: colors.surface,
   },
   showcasePoster: {
-    width: 131,
-    height: 195,
+    width: 120,
   },
   showcaseInfo: {
     flex: 1,
-    paddingTop: 2,
+    minWidth: 0,
   },
   showcaseMovieTitle: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: '600',
+    ...type.title,
+    color: colors.textPrimary,
   },
   showcaseMovieDate: {
     ...type.caption,
     color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 6,
+    fontWeight: '300',
+    marginTop: spacing.xs,
   },
   showcaseMovieDescription: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 12,
+    color: colors.textPrimary,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '300',
+    marginTop: spacing.sm,
   },
   showcaseColumns: {
     gap: 14,
