@@ -216,7 +216,7 @@ function SeatMapCard({
   return (
     <View style={styles.seatMapCard}>
       <View style={styles.seatMapHeader}>
-        <View>
+        <View style={styles.seatMapHeaderInfo}>
           <Text style={styles.summaryTitle}>Choose Your Seats</Text>
           <Text style={styles.seatMapSubtitle}>
             Screen {layout.screen_number} - {layout.show_type}
@@ -252,7 +252,11 @@ function SeatMapCard({
         </View>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.seatMapScrollContent}>
         <View style={styles.seatMapViewport}>
           <View style={styles.seatMapTopRow}>
             <ExitChip visible={exitSet.has('top-left')} side="left" />
@@ -312,15 +316,7 @@ function SeatMapCard({
 
           <View style={styles.seatMapBottomRow}>
             <ExitChip visible={exitSet.has('bottom-left')} side="left" />
-            <View style={styles.selectedSeatSummary}>
-              <Text style={styles.selectedSeatSummaryLabel}>Selected</Text>
-              <Text style={styles.selectedSeatSummaryValue}>
-                {selectedSeatNumbers.length > 0 ? selectedSeatNumbers.join(', ') : 'Tap seats or type A1, A2'}
-              </Text>
-              <Text style={styles.selectedSeatSummaryCost}>
-                Total: {formatCurrency(selectedSeatTotal)}
-              </Text>
-            </View>
+            <View style={styles.seatMapTopSpacer} />
             <ExitChip visible={exitSet.has('bottom-right')} side="right" />
           </View>
 
@@ -328,18 +324,28 @@ function SeatMapCard({
             <View style={styles.screenArc} />
             <Text style={styles.screenLabel}>SCREEN THIS WAY</Text>
           </View>
-
-          <Pressable
-            style={[
-              styles.primaryAction,
-              selectedSeatNumbers.length === 0 ? styles.primaryActionDisabled : null,
-            ]}
-            disabled={selectedSeatNumbers.length === 0}
-            onPress={onProceedToBooking}>
-            <Text style={styles.primaryActionText}>Proceed To Booking</Text>
-          </Pressable>
         </View>
       </ScrollView>
+
+      <View style={styles.selectedSeatSummary}>
+        <Text style={styles.selectedSeatSummaryLabel}>Selected</Text>
+        <Text style={styles.selectedSeatSummaryValue}>
+          {selectedSeatNumbers.length > 0 ? selectedSeatNumbers.join(', ') : 'Tap seats or type A1, A2'}
+        </Text>
+        <Text style={styles.selectedSeatSummaryCost}>
+          Total: {formatCurrency(selectedSeatTotal)}
+        </Text>
+      </View>
+
+      <Pressable
+        style={[
+          styles.primaryAction,
+          selectedSeatNumbers.length === 0 ? styles.primaryActionDisabled : null,
+        ]}
+        disabled={selectedSeatNumbers.length === 0}
+        onPress={onProceedToBooking}>
+        <Text style={styles.primaryActionText}>Proceed To Booking</Text>
+      </Pressable>
     </View>
   );
 }
@@ -961,8 +967,12 @@ const styles = StyleSheet.create({
   seatMapHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: spacing.md,
     alignItems: 'flex-start',
+  },
+  seatMapHeaderInfo: {
+    flex: 1,
+    minWidth: 0,
   },
   seatMapSubtitle: {
     color: 'rgba(255, 255, 255, 0.78)',
@@ -998,9 +1008,10 @@ const styles = StyleSheet.create({
   seatLegendRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    rowGap: spacing.sm,
   },
   legendItem: {
+    width: '50%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1027,9 +1038,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 15,
   },
+  seatMapScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   seatMapViewport: {
-    minWidth: 470,
-    gap: 12,
+    flexGrow: 1,
+    gap: spacing.md,
   },
   seatMapTopRow: {
     flexDirection: 'row',
@@ -1155,7 +1170,6 @@ const styles = StyleSheet.create({
   },
   selectedSeatSummary: {
     ...panel,
-    flex: 1,
     backgroundColor: 'rgba(32, 0, 48, 0.32)',
   },
   selectedSeatSummaryLabel: {
