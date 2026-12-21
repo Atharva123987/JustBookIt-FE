@@ -167,7 +167,9 @@ function TicketCard({
               borderRightColor: getAccentColor(show.format),
             },
           ]}>
-          <Text style={styles.ticketTime}>{timeLabel}</Text>
+          <Text style={styles.ticketTime} numberOfLines={1}>
+            {timeLabel}
+          </Text>
           <GradientText
             text={show.format}
             colors={getFormatGradient(show.format)}
@@ -182,11 +184,11 @@ function TicketCard({
               borderRightColor: getAccentColor(show.format),
             },
           ]}>
-          <Text style={styles.ticketPrice}>{show.price_label}</Text>
+          <Text style={styles.ticketPrice} numberOfLines={1}>
+            {show.price_label}
+          </Text>
         </View>
       </View>
-      <View style={styles.ticketLeftCutout} />
-      <View style={styles.ticketRightCutout} />
     </Pressable>
   );
 }
@@ -441,6 +443,50 @@ function PaymentOptionButton({
   );
 }
 
+function StatusBadge({ label, tone }: { label: string; tone: 'pending' | 'success' }) {
+  const color = tone === 'success' ? colors.success : colors.pending;
+  return (
+    <View style={[styles.statusBadge, { borderColor: color }]}>
+      <Text style={[styles.statusBadgeText, { color }]}>{label}</Text>
+    </View>
+  );
+}
+
+function BookingMovieRow({
+  booking,
+  showTimeLabel,
+}: {
+  booking: BookingData;
+  showTimeLabel: string | null;
+}) {
+  return (
+    <View style={styles.confirmedMovieRow}>
+      {booking.movie_poster ? (
+        <Image
+          source={{ uri: booking.movie_poster }}
+          contentFit="cover"
+          style={[styles.posterBase, styles.confirmedMoviePoster]}
+        />
+      ) : null}
+      <View style={styles.confirmedMovieInfo}>
+        {booking.movie_name ? (
+          <Text style={styles.confirmedMovieTitle}>{booking.movie_name}</Text>
+        ) : null}
+        {showTimeLabel ? <Text style={styles.confirmedMovieTime}>{showTimeLabel}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+function TicketMetaRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.summaryRow}>
+      <Text style={styles.ticketMetaLabel}>{label}</Text>
+      <Text style={styles.ticketMetaValue}>{value}</Text>
+    </View>
+  );
+}
+
 function BookingSummaryCard({
   booking,
   selectedPaymentMethod,
@@ -468,39 +514,17 @@ function BookingSummaryCard({
         <Text style={styles.summaryLabel}>Booking ID</Text>
         <Text style={styles.summaryValue}>{booking.booking_id}</Text>
       </View>
-      {booking.movie_name || booking.movie_poster || showTimeLabel ? (
-        <View style={styles.summaryTicketCard}>
-          <View style={styles.ticketHeaderRow}>
-            <Text style={styles.ticketHeaderTitle}>Movie Ticket</Text>
-            <Text style={styles.ticketHeaderStatusPending}>PENDING</Text>
-          </View>
-          <View style={styles.confirmedMovieRow}>
-            {booking.movie_poster ? (
-              <Image
-                source={{ uri: booking.movie_poster }}
-                contentFit="cover"
-                style={styles.confirmedMoviePoster}
-              />
-            ) : null}
-            <View style={styles.confirmedMovieInfo}>
-              {booking.movie_name ? (
-                <Text style={styles.confirmedMovieTitle}>{booking.movie_name}</Text>
-              ) : null}
-              {showTimeLabel ? (
-                <Text style={styles.confirmedMovieTime}>{showTimeLabel}</Text>
-              ) : null}
-            </View>
-          </View>
+      <View style={styles.ticketCard}>
+        <View style={styles.ticketHeaderRow}>
+          <Text style={styles.ticketHeaderTitle}>Movie Ticket</Text>
+          <StatusBadge label="PENDING" tone="pending" />
         </View>
-      ) : (
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Show ID</Text>
-          <Text style={styles.summaryValue}>{booking.show_id}</Text>
-        </View>
-      )}
-      <View style={styles.summaryRow}>
-        <Text style={styles.summaryLabel}>Seats</Text>
-        <Text style={styles.summaryValue}>{booking.seat_numbers.join(', ')}</Text>
+        {booking.movie_name || booking.movie_poster || showTimeLabel ? (
+          <BookingMovieRow booking={booking} showTimeLabel={showTimeLabel} />
+        ) : (
+          <TicketMetaRow label="Show ID" value={booking.show_id} />
+        )}
+        <TicketMetaRow label="Seats" value={booking.seat_numbers.join(', ')} />
       </View>
       <View style={styles.summaryDivider} />
       <View style={styles.summaryRow}>
@@ -567,52 +591,20 @@ function BookingConfirmationCard({ booking }: { booking: BookingData }) {
       <View style={styles.ticketCard}>
         <View style={styles.ticketHeaderRow}>
           <Text style={styles.ticketHeaderTitle}>Movie Ticket</Text>
-          {
-            booking.status === 'pending'?(
-              <>
-            <Text style={styles.ticketHeaderStatusPending}>{booking.status.toUpperCase()}</Text>
-              </>
-            ):
-            <Text style={styles.ticketHeaderStatusSuccess}>{booking.status.toUpperCase()}</Text>
-          }
+          <StatusBadge
+            label={booking.status.toUpperCase()}
+            tone={booking.status === 'pending' ? 'pending' : 'success'}
+          />
         </View>
         {isConfirmed &&
         (booking.movie_name || booking.movie_poster || showTimeLabel) ? (
-          <View style={styles.confirmedMovieRow}>
-            {booking.movie_poster ? (
-              <Image
-                source={{ uri: booking.movie_poster }}
-                contentFit="cover"
-                style={styles.confirmedMoviePoster}
-              />
-            ) : null}
-            <View style={styles.confirmedMovieInfo}>
-              {booking.movie_name ? (
-                <Text style={styles.confirmedMovieTitle}>{booking.movie_name}</Text>
-              ) : null}
-              {showTimeLabel ? (
-                <Text style={styles.confirmedMovieTime}>{showTimeLabel}</Text>
-              ) : null}
-            </View>
-          </View>
+          <BookingMovieRow booking={booking} showTimeLabel={showTimeLabel} />
         ) : (
-          <View style={styles.summaryRow}>
-            <Text style={styles.ticketMetaLabel}>Show</Text>
-            <Text style={styles.ticketMetaValue}>{booking.show_id}</Text>
-          </View>
+          <TicketMetaRow label="Show" value={booking.show_id} />
         )}
-        <View style={styles.summaryRow}>
-          <Text style={styles.ticketMetaLabel}>Seats</Text>
-          <Text style={styles.ticketMetaValue}>{booking.seat_numbers.join(', ')}</Text>
-        </View>
-        <View style={styles.summaryRow}>
-          <Text style={styles.ticketMetaLabel}>Paid</Text>
-          <Text style={styles.ticketMetaValue}>{formatCurrency(booking.payment_info.payment_amount)}</Text>
-        </View>
-        <View style={styles.summaryRow}>
-          <Text style={styles.ticketMetaLabel}>Method</Text>
-          <Text style={styles.ticketMetaValue}>{booking.payment_info.payment_method.toUpperCase()}</Text>
-        </View>
+        <TicketMetaRow label="Seats" value={booking.seat_numbers.join(', ')} />
+        <TicketMetaRow label="Paid" value={formatCurrency(booking.payment_info.payment_amount)} />
+        <TicketMetaRow label="Method" value={booking.payment_info.payment_method.toUpperCase()} />
       </View>
     </View>
   );
@@ -922,7 +914,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'column',
     alignItems: 'stretch',
-    borderRadius: 4,
+    borderRadius: radius.sm,
     overflow: 'hidden',
     backgroundColor: '#FBFBFD',
     shadowColor: '#25053A',
@@ -946,7 +938,7 @@ const styles = StyleSheet.create({
   ticketStub: {
     height: 18,
     backgroundColor: '#F1F1F6',
-    borderTopWidth: 0.5,
+    borderTopWidth: 1,
     borderTopColor: 'rgba(90, 90, 90, 0.3)',
     borderLeftWidth: 3,
     borderRightWidth: 3,
@@ -955,24 +947,6 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  ticketLeftCutout: {
-    position: 'absolute',
-    left: -7,
-    top: 21,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#62009B',
-  },
-  ticketRightCutout: {
-    position: 'absolute',
-    right: -7,
-    top: 21,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#62009B',
   },
   ticketTime: {
     color: '#5A5A5A',
@@ -1367,11 +1341,6 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
-  summaryTicketCard: {
-    ...panel,
-    backgroundColor: colors.panel,
-    gap: 10,
-  },
   summaryTotalLabel: {
     color: '#FFFFFF',
     fontSize: 15,
@@ -1441,7 +1410,7 @@ const styles = StyleSheet.create({
   },
   ticketCard: {
     ...panel,
-    backgroundColor: 'rgba(71, 71, 71, 0.45)',
+    backgroundColor: colors.panel,
     gap: 10,
   },
   ticketHeaderRow: {
@@ -1455,17 +1424,16 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: '600',
   },
-  ticketHeaderStatusSuccess: {
-    color: '#6DFF99',
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '700',
+  statusBadge: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
   },
-  ticketHeaderStatusPending: {
-    color: '#f1d900',
-    fontSize: 12,
-    lineHeight: 16,
+  statusBadgeText: {
+    ...type.caption,
     fontWeight: '700',
+    letterSpacing: 0.6,
   },
   ticketMetaLabel: {
     color: 'rgba(255, 255, 255, 0.72)',
@@ -1486,12 +1454,11 @@ const styles = StyleSheet.create({
   },
   confirmedMoviePoster: {
     width: 64,
-    height: 88,
-    borderRadius: 10,
   },
   confirmedMovieInfo: {
     flex: 1,
-    gap: 6,
+    minWidth: 0,
+    gap: spacing.xs,
   },
   confirmedMovieTitle: {
     color: '#FFFFFF',
