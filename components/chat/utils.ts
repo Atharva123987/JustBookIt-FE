@@ -1,4 +1,4 @@
-import { ShowVenue } from '@/services/ai-chat';
+import { BookingData, ShowVenue } from '@/services/ai-chat';
 
 export function formatCurrency(value: number) {
   return `\u20B9 ${value}`;
@@ -40,4 +40,17 @@ export function getFormatGradient(format: string): [string, string] {
     return ['#5A2AA6', '#FF4FA2'];
   }
   return ['#6A6A6A', '#B9B9B9'];
+}
+
+/**
+ * Single rule for whether a booking counts as confirmed, used by every part of the
+ * booking confirmation card (header, icon, badge, poster row).
+ * The Stripe webhook writes status "confirmed" + payment_status "success", while the
+ * backend constants call a paid booking "completed"; accept either.
+ */
+export function isBookingConfirmed(booking: Pick<BookingData, 'status' | 'payment_info'>) {
+  const paymentStatus = booking.payment_info?.payment_status;
+  return (
+    booking.status === 'confirmed' || paymentStatus === 'success' || paymentStatus === 'completed'
+  );
 }

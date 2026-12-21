@@ -29,7 +29,13 @@ import {
   spacing,
   type,
 } from './tokens';
-import { flattenShows, formatCurrency, getAccentColor, getFormatGradient } from './utils';
+import {
+  flattenShows,
+  formatCurrency,
+  getAccentColor,
+  getFormatGradient,
+  isBookingConfirmed,
+} from './utils';
 
 function GradientText({
   text,
@@ -557,8 +563,7 @@ function BookingSummaryCard({
 }
 
 function BookingConfirmationCard({ booking }: { booking: BookingData }) {
-  const isConfirmed =
-    booking.status === 'confirmed' || booking.payment_info.payment_status === 'success';
+  const isConfirmed = isBookingConfirmed(booking);
   const showTimeLabel =
     typeof booking.show_timing_epoch === 'number'
       ? new Date(booking.show_timing_epoch * 1000).toLocaleTimeString('en-US', {
@@ -572,7 +577,7 @@ function BookingConfirmationCard({ booking }: { booking: BookingData }) {
     <View style={styles.confirmationCard}>
       <View style={styles.confirmationHeader}>
         {
-          booking.payment_info.payment_status === "success" ? (
+          isConfirmed ? (
             <>
             <MaterialIcons name="check-circle" size={26} color="#6DFF99" />
         <Text style={styles.confirmationTitle}>Booking Confirmed</Text>
@@ -592,8 +597,8 @@ function BookingConfirmationCard({ booking }: { booking: BookingData }) {
         <View style={styles.ticketHeaderRow}>
           <Text style={styles.ticketHeaderTitle}>Movie Ticket</Text>
           <StatusBadge
-            label={booking.status.toUpperCase()}
-            tone={booking.status === 'pending' ? 'pending' : 'success'}
+            label={isConfirmed ? 'CONFIRMED' : booking.status.toUpperCase()}
+            tone={isConfirmed ? 'success' : 'pending'}
           />
         </View>
         {isConfirmed &&
