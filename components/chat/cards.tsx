@@ -18,6 +18,7 @@ import {
   ShowPressHandler,
   ShowWithFormat,
 } from './types';
+import { card, bubble, colors, panel, spacing, type } from './tokens';
 import { flattenShows, formatCurrency, getAccentColor, getFormatGradient } from './utils';
 
 function GradientText({
@@ -704,42 +705,39 @@ export function IntentAttachment({
 
 const styles = StyleSheet.create({
   promptCard: {
+    ...card,
     minHeight: 53,
-    borderRadius: 15,
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
+    backgroundColor: colors.surface,
     justifyContent: 'center',
-    paddingHorizontal: 22,
   },
   promptText: {
-    color: '#FFFFFF',
+    color: colors.textPrimary,
     fontSize: 16,
     lineHeight: 21,
     fontWeight: '400',
   },
   messageBubble: {
+    ...bubble,
     maxWidth: '90%',
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
   },
   userMessageBubble: {
     alignSelf: 'flex-end',
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
+    backgroundColor: colors.surface,
     marginLeft: 28,
   },
   assistantMessageBubble: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(71, 71, 71, 0.36)',
+    backgroundColor: colors.surfaceMuted,
     marginRight: 28,
   },
   messageText: {
-    color: '#FFFFFF',
+    color: colors.textPrimary,
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '400',
   },
   attachmentBlock: {
-    gap: 12,
+    gap: spacing.md,
   },
   movieCard: {
     flexDirection: 'row',
@@ -761,10 +759,9 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   movieReleaseDate: {
+    ...type.caption,
     color: '#FFFFFF',
-    fontSize: 10,
-    lineHeight: 12,
-    fontWeight: '200',
+    fontWeight: '300',
     marginTop: 6,
     opacity: 0.9,
   },
@@ -817,9 +814,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   showcaseMovieDate: {
+    ...type.caption,
     color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 10,
-    lineHeight: 12,
     marginTop: 6,
   },
   showcaseMovieDescription: {
@@ -923,8 +919,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   ticketFormatText: {
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: 11,
+    lineHeight: 13,
     fontWeight: '800',
     letterSpacing: 0.25,
     textAlign: 'center',
@@ -934,18 +930,16 @@ const styles = StyleSheet.create({
   },
   ticketPrice: {
     color: '#2F2F38',
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: 11,
+    lineHeight: 13,
     fontWeight: '800',
     letterSpacing: 0.15,
     textAlign: 'center',
   },
   seatAvailabilityCard: {
+    ...card,
     alignSelf: 'flex-start',
-    borderRadius: 16,
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
-    paddingHorizontal: 22,
-    paddingVertical: 18,
+    backgroundColor: colors.surface,
   },
   seatAvailabilityValue: {
     color: '#FFFFFF',
@@ -960,10 +954,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   seatMapCard: {
-    borderRadius: 22,
-    backgroundColor: 'rgba(0, 0, 0, 0.24)',
-    padding: 18,
-    gap: 14,
+    ...card,
+    backgroundColor: colors.surfaceDark,
+    gap: spacing.md,
   },
   seatMapHeader: {
     flexDirection: 'row',
@@ -992,9 +985,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   seatPriceLabel: {
+    ...type.caption,
     color: 'rgba(255, 255, 255, 0.66)',
-    fontSize: 10,
-    lineHeight: 12,
   },
   seatPriceValue: {
     color: '#FFFFFF',
@@ -1162,16 +1154,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   selectedSeatSummary: {
+    ...panel,
     flex: 1,
-    borderRadius: 16,
     backgroundColor: 'rgba(32, 0, 48, 0.32)',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
   },
   selectedSeatSummaryLabel: {
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: 10,
-    lineHeight: 12,
+    ...type.caption,
+    color: colors.textMuted,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
@@ -1225,8 +1214,8 @@ const styles = StyleSheet.create({
   },
   exitChipText: {
     color: '#ff6600',
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: 11,
+    lineHeight: 13,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
@@ -1239,16 +1228,13 @@ const styles = StyleSheet.create({
     height: 28,
   },
   summaryCard: {
-    borderRadius: 18,
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
-    padding: 18,
-    gap: 12,
+    ...card,
+    backgroundColor: colors.surface,
+    gap: spacing.md,
   },
   summaryTitle: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '600',
+    ...type.heading,
+    color: colors.textPrimary,
   },
   seatSelectionSubtitle: {
     color: 'rgba(255, 255, 255, 0.78)',
@@ -1298,9 +1284,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
   summaryTicketCard: {
-    borderRadius: 16,
-    backgroundColor: 'rgba(32, 0, 48, 0.22)',
-    padding: 14,
+    ...panel,
+    backgroundColor: colors.panel,
     gap: 10,
   },
   summaryTotalLabel: {
@@ -1373,10 +1358,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   confirmationCard: {
-    borderRadius: 18,
-    backgroundColor: 'rgba(194, 192, 192, 0.24)',
-    padding: 18,
-    gap: 14,
+    ...card,
+    backgroundColor: colors.surface,
+    gap: spacing.md,
   },
   confirmationHeader: {
     flexDirection: 'row',
@@ -1384,10 +1368,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   confirmationTitle: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 24,
-    fontWeight: '600',
+    ...type.heading,
+    color: colors.textPrimary,
   },
   confirmationBookingId: {
     color: '#FFFFFF',
@@ -1395,9 +1377,8 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   ticketCard: {
-    borderRadius: 16,
+    ...panel,
     backgroundColor: 'rgba(71, 71, 71, 0.45)',
-    padding: 16,
     gap: 10,
   },
   ticketHeaderRow: {
