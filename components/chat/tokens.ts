@@ -67,3 +67,14 @@ export const bubble = {
   paddingHorizontal: spacing.lg,
   paddingVertical: spacing.md,
 } as const;
+
+/** Pressed feedback shared by every tappable item (never applied when disabled). */
+export const pressedFeedback = {
+  opacity: 0.72,
+  transform: [{ scale: 0.97 }],
+} as const;
+
+/** Disabled look shared by every tappable item. */
+export const disabledLook = {
+  opacity: 0.55,
+} as const;

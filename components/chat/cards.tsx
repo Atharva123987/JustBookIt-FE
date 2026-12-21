@@ -18,7 +18,17 @@ import {
   ShowPressHandler,
   ShowWithFormat,
 } from './types';
-import { bubble, card, colors, panel, radius, spacing, type } from './tokens';
+import {
+  bubble,
+  card,
+  colors,
+  disabledLook,
+  panel,
+  pressedFeedback,
+  radius,
+  spacing,
+  type,
+} from './tokens';
 import { flattenShows, formatCurrency, getAccentColor, getFormatGradient } from './utils';
 
 function GradientText({
@@ -42,10 +52,10 @@ function GradientText({
   );
 }
 
-function StripeLogo({ selected }: { selected: boolean }) {
+function StripeLogo() {
   return (
     <View style={styles.logoWrap}>
-      <Text style={[styles.stripeText, selected ? styles.stripeTextSelected : null]}>stripe</Text>
+      <Text style={styles.stripeText}>stripe</Text>
     </View>
   );
 }
@@ -58,7 +68,11 @@ export function PromptCard({
   onPress: (label: string) => void;
 }) {
   return (
-    <Pressable style={styles.promptCard} onPress={() => onPress(label)}>
+    <Pressable
+      style={({ pressed }) => [styles.promptCard, pressed ? styles.pressed : null]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => onPress(label)}>
       <Text style={styles.promptText}>{label}</Text>
     </Pressable>
   );
@@ -88,7 +102,11 @@ function MovieListCard({
   onPress: MoviePressHandler;
 }) {
   return (
-    <Pressable style={styles.movieCard} onPress={() => onPress(movie)}>
+    <Pressable
+      style={({ pressed }) => [styles.movieCard, pressed ? styles.pressed : null]}
+      accessibilityRole="button"
+      accessibilityLabel={`Show times for ${movie.title}`}
+      onPress={() => onPress(movie)}>
       <Image
         source={movie.poster_url ? { uri: movie.poster_url } : null}
         contentFit="cover"
@@ -128,8 +146,18 @@ function TicketCard({
   show: ShowWithFormat;
   onPress: ShowPressHandler;
 }) {
+  const timeLabel = new Date(show.show_timing).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+
   return (
-    <Pressable style={styles.ticketShell} onPress={() => onPress(show)}>
+    <Pressable
+      style={({ pressed }) => [styles.ticketShell, pressed ? styles.pressed : null]}
+      accessibilityRole="button"
+      accessibilityLabel={`${timeLabel} ${show.format} show`}
+      onPress={() => onPress(show)}>
       <View style={styles.ticketCardFrame}>
         <View
           style={[
@@ -139,13 +167,7 @@ function TicketCard({
               borderRightColor: getAccentColor(show.format),
             },
           ]}>
-          <Text style={styles.ticketTime}>
-            {new Date(show.show_timing).toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-              hour12: true,
-            })}
-          </Text>
+          <Text style={styles.ticketTime}>{timeLabel}</Text>
           <GradientText
             text={show.format}
             colors={getFormatGradient(show.format)}
@@ -191,7 +213,9 @@ function SeatSelectionCard({
         {SEAT_OPTIONS.map((seatCount) => (
           <Pressable
             key={seatCount}
-            style={styles.seatOption}
+            style={({ pressed }) => [styles.optionButton, styles.seatOption, pressed ? styles.pressed : null]}
+            accessibilityRole="button"
+            accessibilityLabel={`${seatCount} seats`}
             onPress={() => onSeatCountPress(seatCount, show)}>
             <Text style={styles.seatOptionText}>{seatCount}</Text>
           </Pressable>
@@ -294,12 +318,16 @@ function SeatMapCard({
                             <Pressable
                               onPress={() => onSeatToggle(seat.seat_number)}
                               disabled={isDisabled}
-                              style={[
+                              accessibilityRole="button"
+                              accessibilityLabel={`Seat ${seat.seat_number}`}
+                              accessibilityState={{ disabled: isDisabled, selected: isSelected }}
+                              style={({ pressed }) => [
                                 styles.seatButton,
                                 seat.type === 'VIP' ? styles.vipSeat : styles.regularSeat,
                                 seat.status === 'booked' ? styles.bookedSeat : null,
                                 seat.status === 'reserved' ? styles.reservedSeat : null,
                                 isSelected ? styles.selectedSeat : null,
+                                pressed && !isDisabled ? styles.pressed : null,
                               ]}>
                               <Text
                                 style={[
@@ -348,10 +376,13 @@ function SeatMapCard({
       </View>
 
       <Pressable
-        style={[
+        style={({ pressed }) => [
           styles.primaryAction,
           selectedSeatNumbers.length === 0 ? styles.primaryActionDisabled : null,
+          pressed && selectedSeatNumbers.length > 0 ? styles.pressed : null,
         ]}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: selectedSeatNumbers.length === 0 }}
         disabled={selectedSeatNumbers.length === 0}
         onPress={onProceedToBooking}>
         <Text style={styles.primaryActionText}>Proceed To Booking</Text>
@@ -392,9 +423,20 @@ function PaymentOptionButton({
 }) {
   return (
     <Pressable
-      style={[styles.paymentOptionButton, isSelected ? styles.paymentOptionButtonSelected : null]}
+      style={({ pressed }) => [
+        styles.optionButton,
+        styles.paymentOptionButton,
+        isSelected ? styles.optionButtonSelected : null,
+        pressed ? styles.pressed : null,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`Pay using ${method}`}
+      accessibilityState={{ selected: isSelected }}
       onPress={onPress}>
-      <StripeLogo selected={isSelected} />
+      <StripeLogo />
+      {isSelected ? (
+        <MaterialIcons name="check-circle" size={18} color={colors.textPrimary} style={styles.optionCheck} />
+      ) : null}
     </Pressable>
   );
 }
@@ -481,7 +523,8 @@ function BookingSummaryCard({
         />
       </View>
       <Pressable
-        style={styles.primaryAction}
+        style={({ pressed }) => [styles.primaryAction, pressed ? styles.pressed : null]}
+        accessibilityRole="button"
         onPress={() => onPayPress(booking, 'stripe')}>
         <Text style={styles.primaryActionText}>Pay with STRIPE</Text>
       </Pressable>
@@ -1275,14 +1318,27 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 6,
   },
-  seatOption: {
-    minWidth: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  optionButton: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.optionBorder,
+    backgroundColor: colors.optionSurface,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  optionButtonSelected: {
+    borderWidth: 2,
+    borderColor: colors.textPrimary,
+  },
+  optionCheck: {
+    position: 'absolute',
+    right: spacing.md,
+  },
+  pressed: pressedFeedback,
+  seatOption: {
+    minWidth: 48,
   },
   seatOptionText: {
     color: '#FFFFFF',
@@ -1335,17 +1391,7 @@ const styles = StyleSheet.create({
   },
   paymentOptionButton: {
     flex: 1,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-  },
-  paymentOptionButtonSelected: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
+    flexDirection: 'row',
   },
   logoWrap: {
     minHeight: 24,
@@ -1353,34 +1399,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   stripeText: {
-    color: '#635BFF',
+    color: colors.textPrimary,
     fontSize: 20,
     lineHeight: 22,
     fontWeight: '900',
     textTransform: 'lowercase',
     letterSpacing: -0.7,
   },
-  stripeTextSelected: {
-    color: '#4E47E5',
-  },
-  paymentOptionText: {
-    color: '#FFFFFF',
-  },
-  paymentOptionTextSelected: {
-    color: '#4D007A',
-  },
   primaryAction: {
-    marginTop: 8,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+    marginTop: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.buttonPrimary,
     alignItems: 'center',
     paddingVertical: 14,
   },
-  primaryActionDisabled: {
-    opacity: 0.55,
-  },
+  primaryActionDisabled: disabledLook,
   primaryActionText: {
-    color: '#4D007A',
+    color: colors.accentText,
     fontSize: 15,
     lineHeight: 18,
     fontWeight: '700',
