@@ -14,8 +14,19 @@
         "buildType": "apk"
       }
     },
+    "uat": {
+      "distribution": "internal",
+      "channel": "uat",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://justbookit-ai-uat.vercel.app"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "channel": "production"
     }
   },
   "submit": {

@@ -423,16 +423,16 @@ function extractHostCandidate(value?: string | null) {
 
 function resolveApiBaseUrl() {
   // Explicit override, e.g. EXPO_PUBLIC_API_URL=http://192.168.1.5:3000 in .env.local
-  const envBaseUrl = process.env.EXPO_PUBLIC_API_URL;
+  const envBaseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
   if (envBaseUrl) {
-    return envBaseUrl.replace(/\/$/, '');
+    return envBaseUrl;
   }
 
   // Production builds use the deployed AI layer from app.json. In development,
   // skip it and talk to the AI layer running on this machine (detected below).
   const configuredBaseUrl = Constants.expoConfig?.extra?.apiUrl;
   if (configuredBaseUrl && !__DEV__) {
-    return configuredBaseUrl.replace(/\/$/, '');
+    return configuredBaseUrl.trim().replace(/\/+$/, '');
   }
 
   const hostCandidate =
