@@ -20,6 +20,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AssistantBubble, IntentAttachment, PromptCard, UserBubble } from '@/components/chat/cards';
+import { disabledLook, pressedFeedback } from '@/components/chat/tokens';
 import { PROMPTS_BY_INTENT } from '@/components/chat/constants';
 import { ChatAttachment, ChatContext, ChatMessage, PaymentMethod, ShowWithFormat } from '@/components/chat/types';
 import {
@@ -720,7 +721,9 @@ export default function HomeScreen() {
                 {visibleQuickPrompts.map((suggestion) => (
                   <Pressable
                     key={suggestion}
-                    style={styles.suggestionPill}
+                    style={({ pressed }) => [styles.suggestionPill, pressed ? pressedFeedback : null]}
+                    accessibilityRole="button"
+                    accessibilityLabel={suggestion}
                     onPress={() => handleSuggestionPress(suggestion)}>
                     <Text numberOfLines={1} style={styles.suggestionPillText}>
                       {suggestion}
@@ -749,7 +752,11 @@ export default function HomeScreen() {
             <Pressable
               onPress={handlePromptSubmit}
               hitSlop={8}
-              style={styles.submitButton}
+              style={({ pressed }) => [
+                styles.submitButton,
+                isSending ? disabledLook : null,
+                pressed && !isSending ? pressedFeedback : null,
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Submit prompt"
               disabled={isSending}>
