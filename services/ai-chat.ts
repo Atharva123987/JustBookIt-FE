@@ -112,6 +112,8 @@ export type BookingData = {
   movie_name?: string;
   movie_poster?: string;
   show_timing_epoch?: number;
+  theatre_name?: string;
+  screen_number?: number;
   seat_numbers: string[];
   pricing: {
     tickets_price: number;
@@ -148,6 +150,8 @@ export type AIQueryResponse =
         movies: MovieSummary[];
         nextCursor: string | null;
       };
+      /** The search these movies answer, needed to ask for its next page. */
+      search_text?: string;
       error?: string | null;
     };
   }
@@ -304,6 +308,8 @@ type RawBookingData = {
   movie_poster_url?: string;
   show_timing_epoch?: number;
   showTimingEpoch?: number;
+  theatre_name?: string;
+  screen_number?: number;
   seat_numbers: string[];
   payment_info: {
     payment_id: string;
@@ -326,6 +332,7 @@ type RawAIQueryResponse =
         movies: RawMovie[] | null;
         nextCursor: string | null;
       };
+      search_text?: string;
       error?: string | null;
     };
   }
@@ -451,6 +458,67 @@ function resolveApiBaseUrl() {
   }
 
   return LOCALHOST_BASE_URL;
+}
+
+const AUTH_HEADERS = { Authorization: `Bearer ${AUTH_TOKEN}` };
+
+async function requestAILayer(path: string, init?: RequestInit) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    return await fetch(`${resolveApiBaseUrl()}${path}`, {
+      ...init,
+      headers: AUTH_HEADERS,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/** The next page of a movie list already shown in the chat. */
+export async function fetchMoreMovies(cursor: string, searchText?: string) {
+  const query = new URLSearchParams({ lastId: cursor });
+  if (searchText) {
+    query.set('searchText', searchText);
+  }
+
+  const response = await requestAILayer(`/ai/movies?${query.toString()}`);
+  const body = response.ok
+    ? ((await response.json()) as { data?: { movies?: RawMovie[] | null; nextCursor?: string | null } | null })
+    : null;
+
+  if (!body?.data) {
+    throw new Error('Could not load more movies.');
+  }
+
+  return {
+    movies: (body.data.movies ?? []).map(normalizeMovie),
+    nextCursor: body.data.nextCursor || null,
+  };
+}
+
+/**
+ * Releases an unpaid booking after the user leaves the payment page. Returns the booking as
+ * it ends up ("confirmed" if it was already paid), or null if it doesn't exist.
+ */
+export async function cancelBooking(bookingId: string): Promise<BookingData | null> {
+  const response = await requestAILayer(`/ai/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+    method: 'POST',
+  });
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  const body = response.ok ? ((await response.json()) as { data?: RawBookingData | null }) : null;
+
+  if (!body?.data) {
+    throw new Error('Could not cancel the booking.');
+  }
+
+  return normalizeBooking(body.data);
 }
 
 export function buildAIRequest(request: AIQueryRequest) {
@@ -623,6 +691,8 @@ function normalizeBooking(data: RawBookingData): BookingData {
     movie_name: data.movie_name ?? data.movieName,
     movie_poster: data.movie_poster ?? data.moviePoster ?? data.movie_poster_url ?? data.poster_url,
     show_timing_epoch: data.show_timing_epoch ?? data.showTimingEpoch,
+    theatre_name: data.theatre_name,
+    screen_number: data.screen_number,
     seat_numbers: data.seat_numbers,
     pricing: derivePricing(data.payment_info.payment_amount, data.payment_info.convenience_fees),
     payment_info: data.payment_info,
@@ -640,8 +710,9 @@ function normalizeAIResponse(response: RawAIQueryResponse): AIQueryResponse {
         api_data: {
           data: {
             movies: (response.api_data.data?.movies ?? []).map(normalizeMovie),
-            nextCursor: response.api_data.data?.nextCursor ?? null,
+            nextCursor: response.api_data.data?.nextCursor || null,
           },
+          search_text: response.api_data.search_text,
           error: response.api_data.error ?? null,
         },
       };

@@ -38,6 +38,7 @@ export type ChatContext = {
 };
 
 export type MoviePressHandler = (movie: MovieSummary) => void;
+export type ShowMoreMoviesHandler = () => Promise<void>;
 export type ShowPressHandler = (show: ShowWithFormat) => void;
 export type SeatCountPressHandler = (seatCount: number, show: ShowWithFormat) => void;
 export type PaymentPressHandler = (booking: BookingData, method: PaymentMethod) => void;

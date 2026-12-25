@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +29,8 @@ import {
   AIQueryResponse,
   BookingData,
   MovieSummary,
+  cancelBooking,
+  fetchMoreMovies,
   queryAI,
 } from '@/services/ai-chat';
 import { getOrCreateDeviceId, loadPersistedChatState, persistChatState } from '@/services/chat-storage';
@@ -36,6 +39,19 @@ const BRAND_LOGO_IMAGE = require('../../assets/images/brand-logo.png');
 const POPCORN_IMAGE = require('../../assets/images/popcorn.png');
 const IS_WEB = Platform.OS === 'web';
 const PAYMENT_STATUS_RECHECK_DELAY_MS = 2500;
+const PAYMENT_STATUS_MAX_CHECKS = 3;
+/** Below this width the web home screen uses the phone layout. */
+const WIDE_LAYOUT_MIN_WIDTH = 768;
+/** Space left above a reply when the chat scrolls to its start. */
+const REPLY_SCROLL_MARGIN = 12;
+
+/**
+ * Keep the text box focused after sending only where there is a real keyboard. On touch
+ * screens that would hold the on-screen keyboard open over the reply.
+ */
+function keepsInputFocus() {
+  return IS_WEB && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
+}
 
 function resetLaunchSensitiveChatContext(chatContext: ChatContext): ChatContext {
   return {
@@ -122,6 +138,33 @@ export default function HomeScreen() {
     return prompts.filter((item) => item !== prompt);
   }, [prompt, lastIntent]);
 
+  const { width: windowWidth } = useWindowDimensions();
+  const isWideLayout = IS_WEB && windowWidth >= WIDE_LAYOUT_MIN_WIDTH;
+  const chatMessagesTopRef = useRef(0);
+  const messageTopsRef = useRef(new Map<string, number>());
+  const pendingScrollMessageIdRef = useRef<string | null>(null);
+  const lastMessage = messages[messages.length - 1];
+  const lastMessageId = lastMessage?.id;
+  const lastMessageRole = lastMessage?.role;
+
+  // Runs when a reply arrives and again when it has been laid out, whichever is later.
+  const scrollToPendingMessage = () => {
+    const messageId = pendingScrollMessageIdRef.current;
+    const messageTop = messageId ? messageTopsRef.current.get(messageId) : undefined;
+
+    if (messageTop === undefined) {
+      return;
+    }
+
+    pendingScrollMessageIdRef.current = null;
+    requestAnimationFrame(() => {
+      chatScrollRef.current?.scrollTo({
+        y: Math.max(0, chatMessagesTopRef.current + messageTop - REPLY_SCROLL_MARGIN),
+        animated: true,
+      });
+    });
+  };
+
   const scrollChatToEnd = () => {
     requestAnimationFrame(() => {
       chatScrollRef.current?.scrollToEnd({ animated: true });
@@ -197,6 +240,11 @@ export default function HomeScreen() {
       setChatContext((currentContext) => ({
         ...currentContext,
         selectedMovieId: response.api_data.movie_details.data.movie.id,
+        // A show picked for another movie must not be sent with the next message.
+        selectedShowId:
+          currentContext.selectedMovieId === response.api_data.movie_details.data.movie.id
+            ? currentContext.selectedShowId
+            : undefined,
         seatLayout: undefined,
         selectedSeatNumbers: [],
       }));
@@ -302,6 +350,10 @@ export default function HomeScreen() {
   };
 
   const handlePromptSubmit = async () => {
+    if (keepsInputFocus()) {
+      inputRef.current?.focus();
+    }
+
     const selectedSeatCodes = parseSeatSelectionPrompt(prompt);
     const seatLayout = chatContext.seatLayout;
 
@@ -370,6 +422,42 @@ export default function HomeScreen() {
       selectedMovieId: movie.id,
     }));
     await sendQuery('show movie timetable', { movieId: movie.id }, movie.title);
+  };
+
+  const handleShowMoreMovies = async (messageId: string) => {
+    const attachment = messages.find((message) => message.id === messageId)?.attachment;
+
+    if (attachment?.intent !== 'search_all_movies' || !attachment.data.data.nextCursor) {
+      return;
+    }
+
+    const page = await fetchMoreMovies(attachment.data.data.nextCursor, attachment.data.search_text);
+
+    setMessages((currentMessages) =>
+      currentMessages.map((message) => {
+        if (message.id !== messageId || message.attachment?.intent !== 'search_all_movies') {
+          return message;
+        }
+
+        const { data } = message.attachment;
+        const shownIds = new Set(data.data.movies.map((movie) => movie.id));
+        const newMovies = page.movies.filter((movie) => !shownIds.has(movie.id));
+
+        return {
+          ...message,
+          attachment: {
+            intent: 'search_all_movies' as const,
+            data: {
+              ...data,
+              data: {
+                movies: [...data.data.movies, ...newMovies],
+                nextCursor: page.movies.length > 0 ? page.nextCursor : null,
+              },
+            },
+          },
+        };
+      })
+    );
   };
 
   const handleShowPress = async (show: ShowWithFormat) => {
@@ -553,15 +641,22 @@ export default function HomeScreen() {
   }, [insets.bottom, keyboardOffset]);
 
   useEffect(() => {
-    if (messages.length > 0 || isSending) {
-      scrollChatToEnd();
+    if (!lastMessageId) {
+      return;
     }
-  }, [isProcessingPaymentReturn, isSending, messages]);
+    if (isSending || isProcessingPaymentReturn || lastMessageRole === 'user') {
+      scrollChatToEnd();
+      return;
+    }
+    // Show a reply from its start: it can be much taller than the screen.
+    pendingScrollMessageIdRef.current = lastMessageId;
+    scrollToPendingMessage();
+  }, [isProcessingPaymentReturn, isSending, lastMessageId, lastMessageRole]);
 
  useFocusEffect(
   useCallback(() => {
     if (!isHydrated) return;
-    if (resolvedPaymentReturn !== 'success') return;
+    if (resolvedPaymentReturn !== 'success' && resolvedPaymentReturn !== 'cancel') return;
     if (!resolvedPaymentReturnBookingId) return;
 
     const handledKey = `${resolvedPaymentReturn}:${resolvedPaymentReturnBookingId}`;
@@ -572,6 +667,40 @@ export default function HomeScreen() {
 
     let isMounted = true;
     let delayTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const releaseCancelledBooking = async () => {
+      setIsProcessingPaymentReturn(true);
+
+      let text: string;
+      let attachment: ChatAttachment | undefined;
+
+      try {
+        const booking = await cancelBooking(resolvedPaymentReturnBookingId);
+
+        if (!booking) {
+          text = "I couldn't find that booking, so there was nothing to cancel.";
+        } else if (booking.status === 'cancelled') {
+          text =
+            'Your payment was cancelled and your seats were released. You can book again whenever you like.';
+        } else {
+          text = 'This booking is already paid, so it was not cancelled.';
+          attachment = { intent: 'get_booking', data: { data: booking } };
+        }
+      } catch (error) {
+        console.log(error);
+        text =
+          "Your payment wasn't completed, but I couldn't release your seats just now. Unpaid seats are released automatically after about 30 minutes.";
+      }
+
+      if (!isMounted) return;
+
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        { id: `assistant-payment-cancel-${Date.now()}`, role: 'assistant', text, attachment },
+      ]);
+      setIsProcessingPaymentReturn(false);
+      router.replace('/');
+    };
 
     const fetchReturnedBooking = async () => {
       setIsProcessingPaymentReturn(true);
@@ -584,21 +713,31 @@ export default function HomeScreen() {
           setDeviceId(resolvedDeviceId);
         }
 
-        await new Promise<void>((resolve) => {
-          delayTimeoutId = setTimeout(() => resolve(), PAYMENT_STATUS_RECHECK_DELAY_MS);
-        });
+        // Stripe confirms the payment to the backend separately, sometimes a little later
+        // than it sends the user back here, so give a pending booking a few chances.
+        for (let check = 1; check <= PAYMENT_STATUS_MAX_CHECKS; check += 1) {
+          await new Promise<void>((resolve) => {
+            delayTimeoutId = setTimeout(() => resolve(), PAYMENT_STATUS_RECHECK_DELAY_MS);
+          });
 
-        if (!isMounted) return;
+          if (!isMounted) return;
 
-        const response = await queryAI({
-          q: 'get my booking',
-          bookingId: resolvedPaymentReturnBookingId,
-          deviceId: resolvedDeviceId,
-        });
+          const response = await queryAI({
+            q: 'get my booking',
+            bookingId: resolvedPaymentReturnBookingId,
+            deviceId: resolvedDeviceId,
+          });
 
-        if (!isMounted) return;
+          if (!isMounted) return;
 
-        appendAssistantResponse(response);
+          const isPending =
+            response.intent === 'get_booking' && response.api_data.data?.status === 'pending';
+
+          if (!isPending || check === PAYMENT_STATUS_MAX_CHECKS) {
+            appendAssistantResponse(response);
+            break;
+          }
+        }
 
         setChatContext((prev) => ({
           ...prev,
@@ -614,7 +753,11 @@ export default function HomeScreen() {
       }
     };
 
-    fetchReturnedBooking();
+    if (resolvedPaymentReturn === 'cancel') {
+      releaseCancelledBooking();
+    } else {
+      fetchReturnedBooking();
+    }
 
     return () => {
       isMounted = false;
@@ -648,9 +791,15 @@ export default function HomeScreen() {
 
           {!isHydrated ? null : messages.length === 0 ? (
             <>
-              <View style={styles.heroSection}>
-                <Text style={styles.heroTitle}>Booking movies made easy.</Text>
-                <Image source={POPCORN_IMAGE} contentFit="contain" style={styles.popcorn} />
+              <View style={[styles.heroSection, isWideLayout ? styles.heroSectionWide : null]}>
+                <Text style={[styles.heroTitle, isWideLayout ? styles.heroTitleWide : null]}>
+                  Booking movies made easy.
+                </Text>
+                <Image
+                  source={POPCORN_IMAGE}
+                  contentFit="contain"
+                  style={[styles.popcorn, isWideLayout ? styles.popcornWide : null]}
+                />
               </View>
 
               {!isKeyboardVisible ? (
@@ -669,9 +818,21 @@ export default function HomeScreen() {
               ) : null}
             </>
           ) : (
-            <View style={styles.chatMessages}>
+            <View
+              style={styles.chatMessages}
+              onLayout={(event) => {
+                chatMessagesTopRef.current = event.nativeEvent.layout.y;
+              }}>
               {messages.map((message) => (
-                <View key={message.id} style={styles.messageBlock}>
+                <View
+                  key={message.id}
+                  style={styles.messageBlock}
+                  onLayout={(event) => {
+                    messageTopsRef.current.set(message.id, event.nativeEvent.layout.y);
+                    if (pendingScrollMessageIdRef.current === message.id) {
+                      scrollToPendingMessage();
+                    }
+                  }}>
                   {message.role === 'user' ? (
                     <UserBubble text={message.text} />
                   ) : (
@@ -683,6 +844,7 @@ export default function HomeScreen() {
                           selectedPaymentMethod={chatContext.selectedPaymentMethod}
                           selectedSeatNumbers={chatContext.selectedSeatNumbers ?? []}
                           onMoviePress={handleMoviePress}
+                          onShowMoreMovies={() => handleShowMoreMovies(message.id)}
                           onShowPress={handleShowPress}
                           onSeatCountPress={handleSeatCountPress}
                           onSeatToggle={handleSeatToggle}
@@ -747,6 +909,7 @@ export default function HomeScreen() {
               autoCorrect
               returnKeyType="send"
               onSubmitEditing={handlePromptSubmit}
+              blurOnSubmit={!keepsInputFocus()}
               editable={!isSending}
             />
             <Pressable
@@ -819,42 +982,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    ...(IS_WEB
-      ? {
-        marginTop: 48,
-        alignItems: 'center',
-        gap: 32,
-      }
-      : null),
+    gap: 16,
+  },
+  heroSectionWide: {
+    marginTop: 48,
+    alignItems: 'center',
+    gap: 32,
   },
   heroTitle: {
-    width: 246,
+    flexShrink: 1,
+    maxWidth: 246,
     color: '#FFFFFF',
     fontSize: 36,
     lineHeight: 48,
     fontWeight: '300',
     letterSpacing: -1,
-    ...(IS_WEB
-      ? {
-        width: 420,
-        fontSize: 56,
-        lineHeight: 68,
-      }
-      : null),
+  },
+  heroTitleWide: {
+    maxWidth: 420,
+    fontSize: 56,
+    lineHeight: 68,
   },
   popcorn: {
     width: 112,
     height: 124,
     marginTop: -4,
-    marginRight: -10,
     transform: [{ rotate: '17deg' }],
-    ...(IS_WEB
-      ? {
-        width: 180,
-        height: 204,
-        marginRight: 0,
-      }
-      : null),
+  },
+  popcornWide: {
+    width: 180,
+    height: 204,
   },
   trySection: {
     marginTop: 112,

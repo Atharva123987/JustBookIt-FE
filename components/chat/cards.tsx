@@ -1,5 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BookingData, MovieSummary, TheatreLayout } from '@/services/ai-chat';
@@ -8,12 +9,14 @@ import { SEAT_OPTIONS } from './constants';
 import { ShowtimesSection } from './showtimes';
 import {
   ChatAttachment,
+  IntentResponse,
   MoviePressHandler,
   PaymentMethod,
   PaymentPressHandler,
   SeatCountPressHandler,
   SeatProceedHandler,
   SeatToggleHandler,
+  ShowMoreMoviesHandler,
   ShowPressHandler,
   ShowWithFormat,
 } from './types';
@@ -30,6 +33,8 @@ import {
 } from './tokens';
 import {
   formatCurrency,
+  formatShowDateTime,
+  formatVenue,
   isBookingConfirmed,
 } from './utils';
 
@@ -120,6 +125,54 @@ function MovieListCard({
   );
 }
 
+function MovieList({
+  data,
+  onMoviePress,
+  onShowMore,
+}: {
+  data: IntentResponse<'search_all_movies'>['api_data'];
+  onMoviePress: MoviePressHandler;
+  onShowMore: ShowMoreMoviesHandler;
+}) {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const isLoading = status === 'loading';
+
+  const handleShowMore = async () => {
+    setStatus('loading');
+    try {
+      await onShowMore();
+      setStatus('idle');
+    } catch {
+      setStatus('failed');
+    }
+  };
+
+  return (
+    <View style={styles.attachmentBlock}>
+      {data.data.movies.map((movie) => (
+        <MovieListCard key={movie.id} movie={movie} onPress={onMoviePress} />
+      ))}
+      {status === 'failed' ? (
+        <Text style={styles.showMoreError}>Could not load more movies. Please try again.</Text>
+      ) : null}
+      {data.data.nextCursor ? (
+        <Pressable
+          style={({ pressed }) => [
+            styles.primaryAction,
+            isLoading ? styles.primaryActionDisabled : null,
+            pressed && !isLoading ? styles.pressed : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isLoading }}
+          disabled={isLoading}
+          onPress={handleShowMore}>
+          <Text style={styles.primaryActionText}>{isLoading ? 'Loading...' : 'Show more'}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function SeatSelectionCard({
   show,
   onSeatCountPress,
@@ -206,12 +259,8 @@ function SeatMapCard({
           <Text style={styles.legendText}>Selected</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, styles.legendReserved]} />
-          <Text style={styles.legendText}>Reserved</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, styles.legendBooked]} />
-          <Text style={styles.legendText}>Booked</Text>
+          <View style={[styles.legendSwatch, styles.legendTaken]} />
+          <Text style={styles.legendText}>Reserved or booked</Text>
         </View>
       </View>
 
@@ -379,13 +428,15 @@ function StatusBadge({ label, tone }: { label: string; tone: 'pending' | 'succes
   );
 }
 
-function BookingMovieRow({
-  booking,
-  showTimeLabel,
-}: {
-  booking: BookingData;
-  showTimeLabel: string | null;
-}) {
+function BookingMovieRow({ booking }: { booking: BookingData }) {
+  const showDateTime = formatShowDateTime(booking.show_timing_epoch);
+  const venue = formatVenue(booking);
+
+  // Older bookings can lack any of these; leave out what is missing.
+  if (!booking.movie_name && !booking.movie_poster && !showDateTime && !venue) {
+    return null;
+  }
+
   return (
     <View style={styles.confirmedMovieRow}>
       {booking.movie_poster ? (
@@ -399,7 +450,8 @@ function BookingMovieRow({
         {booking.movie_name ? (
           <Text style={styles.confirmedMovieTitle}>{booking.movie_name}</Text>
         ) : null}
-        {showTimeLabel ? <Text style={styles.confirmedMovieTime}>{showTimeLabel}</Text> : null}
+        {showDateTime ? <Text style={styles.confirmedMovieTime}>{showDateTime}</Text> : null}
+        {venue ? <Text style={styles.confirmedMovieTime}>{venue}</Text> : null}
       </View>
     </View>
   );
@@ -425,15 +477,6 @@ function BookingSummaryCard({
   onPaymentMethodSelect: (method: PaymentMethod) => void;
   onPayPress: PaymentPressHandler;
 }) {
-  const showTimeLabel =
-    typeof booking.show_timing_epoch === 'number'
-      ? new Date(booking.show_timing_epoch * 1000).toLocaleTimeString('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-        })
-      : null;
-
   return (
     <View style={styles.summaryCard}>
       <Text style={styles.summaryTitle}>Booking Summary</Text>
@@ -446,11 +489,7 @@ function BookingSummaryCard({
           <Text style={styles.ticketHeaderTitle}>Movie Ticket</Text>
           <StatusBadge label="PENDING" tone="pending" />
         </View>
-        {booking.movie_name || booking.movie_poster || showTimeLabel ? (
-          <BookingMovieRow booking={booking} showTimeLabel={showTimeLabel} />
-        ) : (
-          <TicketMetaRow label="Show ID" value={booking.show_id} />
-        )}
+        <BookingMovieRow booking={booking} />
         <TicketMetaRow label="Seats" value={booking.seat_numbers.join(', ')} />
       </View>
       <View style={styles.summaryDivider} />
@@ -485,15 +524,8 @@ function BookingSummaryCard({
 
 function BookingConfirmationCard({ booking }: { booking: BookingData }) {
   const isConfirmed = isBookingConfirmed(booking);
-  const showTimeLabel =
-    typeof booking.show_timing_epoch === 'number'
-      ? new Date(booking.show_timing_epoch * 1000).toLocaleTimeString('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-        })
-      : null;
-
+  const isCancelled = booking.status === 'cancelled';
+  const amountLabel = isConfirmed ? 'Paid' : isCancelled ? 'Amount' : 'Amount due';
   return (
     <View style={styles.confirmationCard}>
       <View style={styles.confirmationHeader}>
@@ -507,7 +539,9 @@ function BookingConfirmationCard({ booking }: { booking: BookingData }) {
           (
             <>
             <MaterialIcons name="error" size={26} color="#f1d900" />
-        <Text style={styles.confirmationTitle}>Booking Pending</Text>
+        <Text style={styles.confirmationTitle}>
+          {isCancelled ? 'Booking Cancelled' : 'Booking Pending'}
+        </Text>
             </>
           )
         }
@@ -522,14 +556,9 @@ function BookingConfirmationCard({ booking }: { booking: BookingData }) {
             tone={isConfirmed ? 'success' : 'pending'}
           />
         </View>
-        {isConfirmed &&
-        (booking.movie_name || booking.movie_poster || showTimeLabel) ? (
-          <BookingMovieRow booking={booking} showTimeLabel={showTimeLabel} />
-        ) : (
-          <TicketMetaRow label="Show" value={booking.show_id} />
-        )}
+        <BookingMovieRow booking={booking} />
         <TicketMetaRow label="Seats" value={booking.seat_numbers.join(', ')} />
-        <TicketMetaRow label="Paid" value={formatCurrency(booking.payment_info.payment_amount)} />
+        <TicketMetaRow label={amountLabel} value={formatCurrency(booking.pricing.order_total)} />
         <TicketMetaRow label="Method" value={booking.payment_info.payment_method.toUpperCase()} />
       </View>
     </View>
@@ -541,6 +570,7 @@ export function IntentAttachment({
   selectedPaymentMethod,
   selectedSeatNumbers,
   onMoviePress,
+  onShowMoreMovies,
   onShowPress,
   onSeatCountPress,
   onSeatToggle,
@@ -552,6 +582,7 @@ export function IntentAttachment({
   selectedPaymentMethod?: PaymentMethod;
   selectedSeatNumbers: string[];
   onMoviePress: MoviePressHandler;
+  onShowMoreMovies: ShowMoreMoviesHandler;
   onShowPress: ShowPressHandler;
   onSeatCountPress: SeatCountPressHandler;
   onSeatToggle: SeatToggleHandler;
@@ -561,11 +592,7 @@ export function IntentAttachment({
 }) {
   if (attachment.intent === 'search_all_movies') {
     return (
-      <View style={styles.attachmentBlock}>
-        {attachment.data.data.movies.map((movie) => (
-          <MovieListCard key={movie.id} movie={movie} onPress={onMoviePress} />
-        ))}
-      </View>
+      <MovieList data={attachment.data} onMoviePress={onMoviePress} onShowMore={onShowMoreMovies} />
     );
   }
 
@@ -868,17 +895,16 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 4,
   },
+  // Same colours as regularSeat, selectedSeat, and reservedSeat / bookedSeat.
   legendAvailable: {
-    backgroundColor: '#2FAE57',
+    borderWidth: 2,
+    borderColor: '#72E08F',
   },
   legendSelected: {
-    backgroundColor: '#72D7FF',
+    backgroundColor: '#72E08F',
   },
-  legendReserved: {
-    backgroundColor: '#E2A546',
-  },
-  legendBooked: {
-    backgroundColor: '#564266',
+  legendTaken: {
+    backgroundColor: '#717171',
   },
   legendText: {
     color: '#FFFFFF',
@@ -1199,6 +1225,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   primaryActionDisabled: disabledLook,
+  showMoreError: {
+    ...type.body,
+    color: colors.textSecondary,
+  },
   primaryActionText: {
     color: colors.accentText,
     fontSize: 15,

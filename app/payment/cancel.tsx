@@ -28,8 +28,8 @@ export default function PaymentCancelScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.content}>
-        <Text style={styles.title}>Payment Cancelled</Text>
-        <Text style={styles.subtitle}>Your booking was not completed.</Text>
+        <Text style={styles.title}>Leaving payment</Text>
+        <Text style={styles.subtitle}>Checking your booking...</Text>
         <ActivityIndicator color="#FFFFFF" />
       </View>
     </SafeAreaView>
