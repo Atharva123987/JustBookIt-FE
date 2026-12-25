@@ -35,6 +35,24 @@ npm run reset-project
 
 This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
 
+## Environments and the AI-layer URL
+
+The app picks the AI layer it talks to in this order:
+
+1. `EXPO_PUBLIC_API_URL`: a build-time environment variable. `expo export` and EAS inline it into the bundle, so it must be set when the build runs.
+2. `app.json` → `expo.extra.apiUrl` (`https://movie-booking-ai-agent.vercel.app`), used in production builds (`!__DEV__`).
+3. In development (`__DEV__`), the AI layer running on your machine on port 3000, auto-detected from the Expo host (`localhost` on iOS simulators, `10.0.2.2` on the Android emulator).
+
+A trailing slash on the URL is fine; it is stripped automatically.
+
+| Target | How it is set | AI-layer URL used |
+| --- | --- | --- |
+| Production web (Vercel project on `main`) | No env var | `app.json` `extra.apiUrl` |
+| UAT web (Vercel project with Production Branch `uat`) | Set `EXPO_PUBLIC_API_URL` to the UAT AI-layer URL in the Vercel project's environment variables (build-time) | The UAT AI layer |
+| Native production | `eas build --profile production` (channel `production`) | `app.json` `extra.apiUrl` |
+| Native UAT | `eas build --profile uat` (channel `uat`) | `EXPO_PUBLIC_API_URL` from `eas.json`: `https://justbookit-ai-uat.vercel.app` (placeholder, confirm the real URL before building) |
+| Local dev | `npx expo start` | Local AI layer on port 3000; optionally set `EXPO_PUBLIC_API_URL` in `.env.local` to override |
+
 ## Learn more
 
 To learn more about developing your project with Expo, look at the following resources:

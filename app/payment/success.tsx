@@ -29,8 +29,8 @@ export default function PaymentSuccessScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.content}>
-        <Text style={styles.title}>Payment Successful</Text>
-        <Text style={styles.subtitle}>Redirecting to your booking...</Text>
+        <Text style={styles.title}>Checking your payment</Text>
+        <Text style={styles.subtitle}>Your booking will appear in a moment.</Text>
         <ActivityIndicator color="#FFFFFF" />
       </View>
     </SafeAreaView>
